@@ -907,7 +907,13 @@ namespace vmsOpenAcars.UI
                     // 1. Validar que el plan coincida con el vuelo seleccionado
                     bool originMatch = plan.Origin.Equals(_selectedFlight.Departure, StringComparison.OrdinalIgnoreCase);
                     bool destMatch = plan.Destination.Equals(_selectedFlight.Arrival, StringComparison.OrdinalIgnoreCase);
-                    bool aircraftMatch = plan.AircraftIcao.Equals(_selectedAircraft.Type, StringComparison.OrdinalIgnoreCase);
+                    // Contra **todos** los identificadores del OFP: en un 777F el icao_code es B77L
+                    // y la familia (base_type/list_type/internal_id) es B77F, que es lo que pide la
+                    // licitacion. Comparar solo el primero daba un falso mismatch (27/11/2026).
+                    bool aircraftMatch = AircraftTypeMatch.MatchesAny(
+                        _selectedAircraft.Type,
+                        plan.AircraftIcao, plan.AircraftBaseType, plan.AircraftListType,
+                        plan.AircraftInternalId, plan.Aircraft);
 
                     if (!originMatch || !destMatch || !aircraftMatch)
                     {

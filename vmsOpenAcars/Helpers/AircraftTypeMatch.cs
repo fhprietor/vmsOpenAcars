@@ -43,6 +43,29 @@ namespace vmsOpenAcars.Helpers
         internal const string Unknown = "????";
 
         /// <summary>¿Hay dato de verdad, o es vacío / el centinela «????»?</summary>
+        /// <summary>
+        /// `true` si **alguno** de los códigos que publica el OFP coincide con el tipo que pide la
+        /// licitación. No relaja la comparación: sigue siendo igualdad exacta, solo que contra **todos**
+        /// los identificadores del plan en vez de uno.
+        ///
+        /// Por qué (27/11/2026): un 777F trae `icao_code = B77L` —el designador ICAO de la serie— y
+        /// `base_type`/`list_type`/`internal_id = B77F`. La licitación pedía **B77F**, así que comparar
+        /// solo `icao_code` avisaba de un «OFP mismatch» con el avión correcto. Aceptar cualquiera de
+        /// los cuatro mantiene el aviso donde importa: un **B77W** contra un **B77L** no comparte
+        /// ninguno y sigue avisando.
+        /// </summary>
+        internal static bool MatchesAny(string selected, params string[] ofpCodes)
+        {
+            if (string.IsNullOrWhiteSpace(selected) || ofpCodes == null) return false;
+            string objetivo = selected.Trim();
+            foreach (string codigo in ofpCodes)
+            {
+                if (string.IsNullOrWhiteSpace(codigo)) continue;
+                if (string.Equals(codigo.Trim(), objetivo, StringComparison.OrdinalIgnoreCase)) return true;
+            }
+            return false;
+        }
+
         internal static bool IsKnown(string type)
             => !string.IsNullOrWhiteSpace(type)
                && !string.Equals(type.Trim(), Unknown, StringComparison.Ordinal);

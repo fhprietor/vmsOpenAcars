@@ -152,6 +152,10 @@ namespace vmsOpenAcars.Services
 
                         // Aeronave
                         AircraftIcao = json["aircraft"]?["icao_code"]?.ToString() ?? "B58",
+                        // La familia, que en el 777F dice B77F mientras icao_code dice B77L.
+                        AircraftBaseType   = json["aircraft"]?["base_type"]?.ToString(),
+                        AircraftListType   = json["aircraft"]?["list_type"]?.ToString(),
+                        AircraftInternalId = json["aircraft"]?["internal_id"]?.ToString(),
                         Aircraft = json["aircraft"]?["icaocode"]?.ToString() ?? "B58",
                         Registration = json["aircraft"]?["reg"]?.ToString() ?? "N-ACARS",
 

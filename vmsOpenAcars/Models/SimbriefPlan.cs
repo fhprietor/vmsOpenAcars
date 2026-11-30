@@ -124,6 +124,21 @@ namespace vmsOpenAcars.Models
         /// Example: "BE58", "B738", "A320"
         /// </summary>
         public string AircraftIcao { get; set; }
+
+        /// <summary>
+        /// `base_type`, `list_type` e `internal_id` del OFP: son la **familia** con la que SimBrief
+        /// clasifica el avión, y muchas veces **es la que usa la aerolínea**. En el 777F, por ejemplo,
+        /// `icao_code` es **B77L** (el designador ICAO de la serie) mientras que los tres dicen
+        /// **B77F**. Comparar solo por `icao_code` daba un falso «OFP mismatch» con el avión correcto
+        /// (reportado el 27/11/2026).
+        /// </summary>
+        public string AircraftBaseType { get; set; }
+
+        /// <summary>Ver <see cref="AircraftBaseType"/>.</summary>
+        public string AircraftListType { get; set; }
+
+        /// <summary>Ver <see cref="AircraftBaseType"/>.</summary>
+        public string AircraftInternalId { get; set; }
         public string FlightId { get; set; }   // phpVMS flight ID 
         public string BidId { get; set; }       // Bid ID
 
