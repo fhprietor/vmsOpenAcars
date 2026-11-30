@@ -8,6 +8,7 @@ silencio y llegaron a publicarse versiones con 5 releases de retraso.
 |---|---|---|
 | `BRIEFING.md` | **Pilotos** | Guía de usuario: configuración, flujo de vuelo, scoring, mapa, LOGBOOK |
 | `PRIMEROS_PASOS.md` | **Pilotos nuevos** | Alta en phpVMS, API key, descarga e instalación |
+| `NOTAS-PILOTOS-1.0.5.md` | **Pilotos** | **El actualizador ya actualiza**: `Application.Exit()` en el camino de actualización lanzaba «Colección modificada», el cliente se quedaba abierto y el Updater no podía copiar. Incluye la instrucción de actualizar una vez a mano |
 | `NOTAS-PILOTOS-1.0.4.md` | **Pilotos** | **El `OFP MISMATCH` con el avión correcto**: la licitación pedía B77F y el OFP publica ese 777F como B77L en `icao_code` y B77F en su familia. Se explica el falso aviso y que ahora se aceptan los cuatro identificadores |
 | `NOTAS-PILOTOS-1.0.3.md` | **Pilotos** | **El 401 del primer arranque**: el cliente mandaba al servidor el marcador `your_phpvms_apikey` porque leía la clave del `.config` en vez de la guardada por el login. Se explica qué pasaba y que no hay que tocar nada |
 | `NOTAS-PILOTOS-1.0.2.md` | **Pilotos** | **El error al guardar era el reinicio**, no el guardado: se explica qué pasaba y que el acceso se guarda **por usuario**, así que reinstalar en otra carpeta no vuelve a pedir el login |

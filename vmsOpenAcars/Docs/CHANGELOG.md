@@ -3,6 +3,24 @@
 ---
 
 
+## [1.0.5] — 30/11/2026
+
+**El actualizador no actualizaba: se quedaba con «Colección modificada».** El aviso era el mismo
+texto que la 1.0.2 arregló al guardar Ajustes, y la causa también es la misma, en **otro sitio**:
+
+- `DownloadAndUpdate` lanzaba el `Updater` y después llamaba a **`Application.Exit()`**, que enumera
+  `Application.OpenForms`; `MainForm.OnFormClosing` **cierra el OSD** a mitad de esa enumeración y
+  el framework lanza `InvalidOperationException`. El `catch` enseñaba el diálogo de error, **el
+  cliente se quedaba abierto** y el Updater no podía sobrescribir un `.exe` en uso: la actualización
+  **nunca se completaba**, por eso el aviso reaparecía en cada intento.
+- Ahora se cierran **el OSD y el icono de la bandeja** y se sale con `Environment.Exit(0)`, sin
+  recorrer ventanas. Es el patrón que la 1.0.2 ya usa para el reinicio desde Ajustes: **los dos
+  caminos de salida dejan de depender de `Application.Exit`/`Restart`.**
+- **Lo que no cambia**: el `Updater` se sigue lanzando **antes** de salir y sigue prefiriendo el del
+  paquete, así que recibir correcciones del propio `Updater` sigue funcionando.
+- Sin cambios en la suite: **1 318** (1 317 + la que se omite).
+
+---
 ## [1.0.4] — 27/11/2026
 
 **`OFP MISMATCH` con el avión correcto: el 777F.** Licitación por **B77F**, OFP de SimBrief con

@@ -2889,7 +2889,12 @@ private void UpdateMetarPanel(MetarData[] metars)
                 // A partir de aquí la carpeta es del Updater: no se limpia en el finally.
                 updaterOwnsWorkspace = true;
 
-                Application.Exit();
+// 1.0.5: Application.Exit() enumera Application.OpenForms mientras OnFormClosing cierra el
+                // OSD, y eso lanza «Coleccion modificada»: la actualizacion no se completaba nunca.
+                try { _osd?.Close(); } catch { }
+                _osd = null;
+                try { if (_notifyIcon != null) { _notifyIcon.Visible = false; _notifyIcon.Dispose(); _notifyIcon = null; } } catch { }
+                Environment.Exit(0);
             }
             catch (Exception ex)
             {
