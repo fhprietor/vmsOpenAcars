@@ -275,3 +275,7 @@ vmsOpenACars/Docs/*.pdf
 Docs/*.pdf
 vmsOpenACars/Docs/*.png
 Docs/*.png
+
+# Copia .md que genera la herramienta al exportar la presentacion a PDF
+vmsOpenACars/Docs/vmsOpenACars *.md
+Docs/vmsOpenACars *.md
