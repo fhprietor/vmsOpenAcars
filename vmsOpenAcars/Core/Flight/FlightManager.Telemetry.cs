@@ -140,11 +140,10 @@ namespace vmsOpenAcars.Core.Flight
         {
             if (data.EnginesRunning && !_areEnginesOn && !string.IsNullOrEmpty(ActivePirepId))
             {
-                if (!_isBeaconOn && !data.HotelModeActive)
-                {
-                    _approachValidator.AddLightsViolation();
-                    OnLog?.Invoke(_("Log_PenaltyBeacon"), Theme.Warning);
-                }
+                // El beacon no se comprueba aqui: la transicion se perdia cuando los motores ya estaban
+                  // en marcha al activarse el PIREP ("ENG1 pre-arrancado"), que es el caso del piloto
+                  // del BE58 del 30/11/2026. Lo cubre CheckGroundBeacon, que es de estado y corre
+                  // en cada ciclo, con la misma penalizacion y el mismo log.
 
                 if (CurrentPhase == FlightPhase.Boarding && !_timer.BlockOffRecorded && !data.HotelModeActive)
                 {
@@ -371,6 +370,14 @@ namespace vmsOpenAcars.Core.Flight
 
             _phaseMachine.Update(BuildPhaseInput());
 
+            // El beacon **en tierra** se comprueba siempre (1.0.7). Antes todo esto vivía dentro del
+            // `if (!IsOnGround)`, así que arrancar motores sin beacon no costaba nada: el piloto del
+            // BE58 del 30/11/2026 lo reportó y tenía razón.
+            {
+                var groundCtx = BuildApproachContext(data);
+                _approachValidator.CheckGroundBeacon(groundCtx);
+            }
+
             if (!data.IsOnGround)
             {
                 var ctx = BuildApproachContext(data);
@@ -445,6 +452,9 @@ namespace vmsOpenAcars.Core.Flight
             HotelMode        = data.HotelModeActive,
             GearDown         = data.GearDown,
             IsOnGround       = data.IsOnGround,
+            // Para el beacon en tierra (1.0.7): arrancar motores sin beacon es la maniobra que el
+            // beacon existe para señalar.
+            EnginesRunning   = _areEnginesOn,
             FlapsPosition    = data.FlapsPercent,
             QnhMb            = AircraftQnhMb,
             Nav1FreqMhz      = data.Nav1FrequencyMhz,

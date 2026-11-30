@@ -3,6 +3,40 @@
 ---
 
 
+## [1.0.7] — 30/11/2026
+
+**Arrancar motores sin beacon no penalizaba.** Lo reportó un piloto del BE58: «si enciendo el motor sin
+las beacon ni las nav no penaliza». Era cierto, y por **dos** motivos a la vez:
+
+- **Las infracciones solo se evaluaban en el aire**: `FlightManager` llamaba a `CheckViolations` dentro
+  de `if (!data.IsOnGround)`. El beacon es la luz que se enciende **antes de arrancar**, así que la
+  regla se miraba justo cuando ya no importaba.
+- **El chequeo que sí existía miraba la transición** (`data.EnginesRunning && !_areEnginesOn`) y exigía
+  PIREP activo. En el registro del 30/11/2026 los motores aparecen «**ENG1 pre-arrancado**»: ya
+  estaban en marcha cuando el PIREP se activó, así que la transición se había consumido antes y **no
+  se volvió a mirar nunca**.
+
+**Ahora es una comprobación de estado** (`ApproachValidator.CheckGroundBeacon`, con la regla pura en
+`Helpers/GroundBeaconPolicy`): en **cada** ciclo, con el PIREP activo, el avión en tierra y algún motor
+en marcha, el beacon tiene que estar encendido. Se cobra **una vez** (`AddLightsViolation`, 5 puntos, el
+criterio de luces capea en 10) y se re-arma al encenderlo. El bloque de transición se retiró para no
+cobrar dos veces la misma maniobra.
+
+**Exenciones, como las fijó el mantenedor:**
+
+- **Hotel mode sí exime**: con el freno de hélice puesto el motor gira y el beacon puede estar apagado.
+- **Liberar la hélice no exime**: salir del hotel mode con el motor en marcha vuelve a exigir beacon, y
+  eso lo captura solo, porque `HotelMode` pasa a `false` en ese momento.
+- **Switch único beacon/strobe** (`DH8D`): encender strobes apaga el beacon por hardware.
+
+Queda un caso de doble cobro **asumido**: quien arranca sin beacon **y** despega sin él paga los 5 de
+tierra y los 5 del chequeo de vuelo, que es el techo del criterio (10). Es el máximo que puede perder
+por luces, no un importe ilimitado.
+
+- Tests nuevos: `GroundBeaconPolicyTests` (9), con el caso real y la exención de hotel mode. **La suite
+  pasa de 1.324 a 1.333.**
+
+---
 ## [1.0.6] — 30/11/2026
 
 **La aproximación estabilizada se juzgaba con el criterio de un jet, también en un avión liviano.**

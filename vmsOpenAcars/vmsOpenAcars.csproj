@@ -491,6 +491,7 @@
     <Compile Include="Helpers\ConfigFileWriter.cs" />
     <Compile Include="Helpers\AuthLoginContract.cs" />
     <Compile Include="Helpers\StabilizedApproachGate.cs" />
+    <Compile Include="Helpers\GroundBeaconPolicy.cs" />
     <Compile Include="Services\ApiKeyStore.cs" />
     <Compile Include="Services\AuthService.cs" />
     <Compile Include="UI\Forms\LoginForm.cs" />

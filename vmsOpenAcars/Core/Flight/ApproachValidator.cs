@@ -30,6 +30,12 @@ namespace vmsOpenAcars.Core.Flight
         public double Bank, Pitch, Heading, Lat, Lon;
         public bool   LandingLightOn, BeaconLightOn, StrobeOn, HotelMode;
         public bool   GearDown, IsOnGround;
+
+        /// <summary>
+        /// Algún motor en marcha. Lo necesita la comprobación de beacon **en tierra** (1.0.7): hasta
+        /// entonces las infracciones solo se evaluaban en el aire y arrancar sin beacon no costaba.
+        /// </summary>
+        public bool   EnginesRunning;
         public double FlapsPosition;
         public double QnhMb;
         public double Nav1FreqMhz;
@@ -117,6 +123,9 @@ namespace vmsOpenAcars.Core.Flight
         private bool   _wasOverspeed;
         private bool   _lightsViolationActive;
         private bool   _beaconViolationActive;
+
+        /// <summary>Enganche del beacon **en tierra** (1.0.7): una vez cobrada no se repite.</summary>
+        private bool   _groundBeaconViolationActive;
         private bool   _landingLightReminderSent;
         private bool   _passing10kFtSent;
         private bool   _taOsdSent, _tlOsdSent;
@@ -312,6 +321,7 @@ namespace vmsOpenAcars.Core.Flight
             _wasOverspeed               = false;
             _lightsViolationActive      = false;
             _beaconViolationActive      = false;
+            _groundBeaconViolationActive = false;
             _landingLightReminderSent   = false;
             _passing10kFtSent           = false;
             VmoKts                = 320;
@@ -341,6 +351,39 @@ namespace vmsOpenAcars.Core.Flight
         }
 
         // ── Check methods ─────────────────────────────────────────────────────────
+
+        /// <summary>
+        /// **Beacon en tierra con motor en marcha** (1.0.7). Se llama en **todos** los ciclos, también
+        /// con el avión en el suelo: hasta la 1.0.6 las infracciones solo se evaluaban en el aire
+        /// (`if (!data.IsOnGround)`), así que arrancar motores sin beacon no costaba nada —justo la
+        /// luz que existe para señalar «algo va a girar»—. La regla y sus exenciones están en
+        /// `Helpers/GroundBeaconPolicy`; aquí solo se lleva el enganche y se paga una vez.
+        ///
+        /// **El hotel mode no exime**: liberar hélices en un ATR con el beacon apagado también cuenta
+        /// (decisión del mantenedor, 30/11/2026). Sí exime el switch compartido beacon/strobe (DH8D).
+        /// </summary>
+        public void CheckGroundBeacon(ApproachContext ctx)
+        {
+            bool sharedSwitchExempt = GroundBeaconPolicy.IsSharedSwitchExempt(
+                _beaconStrobeSharedAircraft.Contains(AircraftIcao ?? ""), ctx.StrobeOn);
+
+            if (GroundBeaconPolicy.IsViolation(ctx.ActivePirepPresent, ctx.IsOnGround,
+                                               ctx.EnginesRunning, ctx.BeaconLightOn,
+                                               sharedSwitchExempt, ctx.HotelMode))
+            {
+                if (!_groundBeaconViolationActive)
+                {
+                    _groundBeaconViolationActive = true;
+                    AddLightsViolation();
+                    OnLog?.Invoke(_("Log_PenaltyBeacon"), Theme.Warning);
+                }
+            }
+            else if (ctx.BeaconLightOn || sharedSwitchExempt)
+            {
+                // Se re-arma al encenderlo: apagarlo otra vez es otra maniobra.
+                _groundBeaconViolationActive = false;
+            }
+        }
 
         public void CheckViolations(ApproachContext ctx)
         {

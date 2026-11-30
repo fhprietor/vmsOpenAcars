@@ -244,6 +244,7 @@
     <Compile Include="UpdateStagingTests.cs" />
     <Compile Include="DiversionQueryGateTests.cs" />
     <Compile Include="SimLinkFailureTests.cs" />
+    <Compile Include="GroundBeaconPolicyTests.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
   </ItemGroup>
   <ItemGroup>
