@@ -3,6 +3,26 @@
 ---
 
 
+## [1.0.4] — 27/11/2026
+
+**`OFP MISMATCH` con el avión correcto: el 777F.** Licitación por **B77F**, OFP de SimBrief con
+`icaocode`/`icao_code` = **B77L** y `base_type`/`list_type`/`internal_id` = **B77F**. El cliente leía
+**solo** `aircraft.icao_code` y comparaba con igualdad exacta, así que avisaba y **bloqueaba el vuelo**
+con el avión bueno.
+
+- **No era una contradicción del OFP**: el 777F comparte designador ICAO de serie con el 777-200LR
+  (`B77L`), y la familia con la que SimBrief lo clasifica —y con la que la aerolínea lo licita— es
+  `B77F`.
+- **`SimbriefPlan` guarda ahora `base_type`, `list_type` e `internal_id`**, y la comparación pasa por
+  `AircraftTypeMatch.MatchesAny`: se acepta **cualquiera** de los identificadores del plan.
+- **Sin aflojar la comparación**: sigue siendo igualdad exacta contra cada uno, no por familia. Un
+  **`B77W`** contra ese mismo OFP no comparte ninguno y **sigue avisando**, que es el aviso que
+  importa (−300ER contra −200LR/F son aviones distintos).
+- Tests nuevos: `SimbriefAircraftMatchTests`, con los cuatro identificadores del OFP real. Cubre el
+  caso que fallaba, que `B77L` también entra, que `B77W`/`B738`/`A20N` siguen avisando, que no basta
+  el prefijo `B77`, y que sin datos no se acepta. **La suite pasa de 1 312 a 1 318.**
+
+---
 ## [1.0.3] — 27/11/2026
 
 **El cliente mandaba al servidor el marcador `your_phpvms_apikey`.** En una instalación nueva, el

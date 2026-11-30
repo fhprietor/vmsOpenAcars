@@ -273,3 +273,5 @@ acl-recovery/
 # PDFs generados de la documentacion: el .md es la fuente y el PDF se regenera
 vmsOpenACars/Docs/*.pdf
 Docs/*.pdf
+vmsOpenACars/Docs/*.png
+Docs/*.png
