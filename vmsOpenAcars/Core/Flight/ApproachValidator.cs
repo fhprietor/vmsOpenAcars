@@ -19,6 +19,13 @@ namespace vmsOpenAcars.Core.Flight
     {
         public FlightPhase Phase;
         public double AGL;
+
+        /// <summary>
+        /// Clase operativa del avión (`Helpers/StabilizedApproachGate`, 1.0.6): decide **a qué altitud**
+        /// se evalúa la compuerta y **cuánto alabeo** se admite. `Unknown` se comporta como la 1.0.5.
+        /// </summary>
+        public AircraftClass Category;
+
         public int    AltitudeMsl, IAS, VS;
         public double Bank, Pitch, Heading, Lat, Lon;
         public bool   LandingLightOn, BeaconLightOn, StrobeOn, HotelMode;
@@ -436,7 +443,13 @@ namespace vmsOpenAcars.Core.Flight
             if (!ctx.ActivePirepPresent) return;
 
             double agl = ctx.AGL;
-            if (!(_prevApproachAgl > 1000 && agl <= 1000))
+
+            // La compuerta depende de la clase del avión (1.0.6): **1.000 ft en jets** —el criterio de
+            // la aviación comercial por instrumentos, AC 120-71B en IMC— y **500 ft en los ligeros**,
+            // que es la compuerta real en VMC. Hasta la 1.0.5 era 1.000 para todos y castigaba a un
+            // BE58 en un circuito visual (PIREP `XwyN6293E3jBqy89`).
+            double gateAgl = StabilizedApproachGate.GateAglFt(ctx.Category);
+            if (!(_prevApproachAgl > gateAgl && agl <= gateAgl))
             {
                 _prevApproachAgl = agl;
                 return;
@@ -517,7 +530,10 @@ namespace vmsOpenAcars.Core.Flight
             }
 
             // 4. Bank angle — ILS approaches only
-            if (_expectedIls != null && Math.Abs(ctx.Bank) > 7.0)
+            // El límite es **7° para un jet** hasta la 1.0.6 y por clase desde entonces: 15° jet, 20°
+            // turbohélice, 30° pistón (el máximo del criterio real, AC 120-71B). En un avión ligero en
+            // circuito visual, 7° no es una maniobra inestable.
+            if (_expectedIls != null && Math.Abs(ctx.Bank) > StabilizedApproachGate.MaxBankDeg(ctx.Category))
             {
                 deductions += 3;
                 OnLog?.Invoke(_("Log_ApproachGateBank", ctx.Bank.ToString("F1")), Theme.Warning);

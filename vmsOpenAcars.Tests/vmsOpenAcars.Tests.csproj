@@ -230,6 +230,7 @@
     <Compile Include="ConfigFileWriterTests.cs" />
     <Compile Include="AuthLoginContractTests.cs" />
     <Compile Include="SimbriefAircraftMatchTests.cs" />
+    <Compile Include="StabilizedApproachGateTests.cs" />
     <Compile Include="PirepLandingWeatherTests.cs" />
     <Compile Include="TaxiRouteCaseTests.cs" />
     <Compile Include="TaxiCorpusMeasurementTests.cs" />

@@ -3,6 +3,30 @@
 ---
 
 
+## [1.0.6] — 30/11/2026
+
+**La aproximación estabilizada se juzgaba con el criterio de un jet, también en un avión liviano.**
+Un piloto preguntó por qué su PIREP `XwyN6293E3jBqy89` —**BE58**, SKLC→SKSM— llevaba una sanción por
+«aproximación desestabilizada». La compuerta estaba **fija en 1.000 ft AGL** y el alabeo en **7°**
+para todo el mundo: eso es el criterio de la aviación comercial por instrumentos (AC 120-71B: 1.000 ft
+en IMC, **500 ft en VMC**, alabeo máximo **30°**), aplicado a un bimotor ligero en un circuito visual.
+
+- **Compuerta por clase** (`Helpers/StabilizedApproachGate`, puro y con test): **1.000 ft en jets** y
+  **500 ft en pistones, turbohélices y helicópteros**, que es la compuerta real en VMC. La clase sale
+  del `EngineCategory` que ya publica el simulador.
+- **Alabeo por clase**: **15°** jet, **20°** turbohélice, **30°** pistón —el máximo del criterio real—.
+  Un jet **no se afloja**: sigue con 15°, no con los 30° del máximo.
+- **Sin categoría conocida no cambia nada**: 1.000 ft y 15°, exactamente como la 1.0.5. Nadie ve
+  moverse su puntuación por un dato que el simulador no publicó.
+- **Esto cambia puntuaciones, y es a propósito**: un avión ligero puede ahora acumular deducciones a
+  500 ft —donde de verdad se mide— y deja de cobrarlas por 7° de alabeo en un viraje normal. El jet,
+  que es para quien se escribió el criterio, queda igual.
+- **La velocidad ya dependía del peso** (Vref del plan) y el descenso excesivo ya tenía su tolerancia:
+  no se tocan. El registro sigue diciendo a qué altitud y con qué deducciones se evaluó.
+- Tests nuevos: `StabilizedApproachGateTests` (6), incluido el caso que lo motivó. **La suite pasa de
+  1.318 a 1.324.**
+
+---
 ## [1.0.5] — 30/11/2026
 
 **El actualizador no actualizaba: se quedaba con «Colección modificada».** El aviso era el mismo

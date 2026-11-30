@@ -8,6 +8,7 @@ silencio y llegaron a publicarse versiones con 5 releases de retraso.
 |---|---|---|
 | `BRIEFING.md` | **Pilotos** | Guía de usuario: configuración, flujo de vuelo, scoring, mapa, LOGBOOK |
 | `PRIMEROS_PASOS.md` | **Pilotos nuevos** | Alta en phpVMS, API key, descarga e instalación |
+| `NOTAS-PILOTOS-1.0.6.md` | **Pilotos** | **La aproximación estabilizada, por clase de avión**: compuerta a 500 ft y alabeo 30° en aviones ligeros, 1.000 ft y 15° en jets. Explica el caso del BE58 sancionado con la regla de un 777 |
 | `NOTAS-PILOTOS-1.0.5.md` | **Pilotos** | **El actualizador ya actualiza**: `Application.Exit()` en el camino de actualización lanzaba «Colección modificada», el cliente se quedaba abierto y el Updater no podía copiar. Incluye la instrucción de actualizar una vez a mano |
 | `NOTAS-PILOTOS-1.0.4.md` | **Pilotos** | **El `OFP MISMATCH` con el avión correcto**: la licitación pedía B77F y el OFP publica ese 777F como B77L en `icao_code` y B77F en su familia. Se explica el falso aviso y que ahora se aceptan los cuatro identificadores |
 | `NOTAS-PILOTOS-1.0.3.md` | **Pilotos** | **El 401 del primer arranque**: el cliente mandaba al servidor el marcador `your_phpvms_apikey` porque leía la clave del `.config` en vez de la guardada por el login. Se explica qué pasaba y que no hay que tocar nada |

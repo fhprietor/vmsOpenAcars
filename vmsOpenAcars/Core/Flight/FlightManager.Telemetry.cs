@@ -410,8 +410,25 @@ namespace vmsOpenAcars.Core.Flight
                                         : double.MaxValue,
         };
 
+        /// <summary>
+        /// Traduce la categoría del simulador a la del helper puro. Vive aquí y no en el helper para
+        /// que `Helpers/` no dependa de la capa de servicios.
+        /// </summary>
+        private static AircraftClass StabilizedApproachGateClass(FsuipcService.AircraftCategory category)
+        {
+            switch (category)
+            {
+                case FsuipcService.AircraftCategory.Jet:        return AircraftClass.Jet;
+                case FsuipcService.AircraftCategory.Turboprop:  return AircraftClass.Turboprop;
+                case FsuipcService.AircraftCategory.Piston:     return AircraftClass.Piston;
+                case FsuipcService.AircraftCategory.Helicopter: return AircraftClass.Helicopter;
+                default:                                        return AircraftClass.Unknown;
+            }
+        }
+
         private ApproachContext BuildApproachContext(RawTelemetryData data) => new ApproachContext
         {
+            Category         = StabilizedApproachGateClass(data.EngineCategory),
             Phase            = CurrentPhase,
             AGL              = CurrentAGL,
             AltitudeMsl      = CurrentAltitude,
