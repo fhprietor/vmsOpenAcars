@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Security.Cryptography;
 using System.Text;
+using vmsOpenAcars.Helpers;
 
 namespace vmsOpenAcars.Services
 {
@@ -78,12 +79,11 @@ namespace vmsOpenAcars.Services
                     byte[] plain = Encoding.UTF8.GetBytes(apiKey.Trim());
                     byte[] cipher = ProtectedData.Protect(plain, null, DataProtectionScope.CurrentUser);
 
-                    // Por temporal y moviendo al final: un corte a medias no deja un fichero cifrado
-                    // incompleto que luego no descifra y obliga a borrarlo a mano.
-                    string tmp = FilePath + ".tmp";
-                    File.WriteAllBytes(tmp, cipher);
-                    if (File.Exists(FilePath)) File.Delete(FilePath);
-                    File.Move(tmp, FilePath);
+                    // Por temporal y con `File.Replace` (1.0.8): un corte a medias no deja un fichero
+                    // cifrado incompleto que luego no descifra y obliga a borrarlo a mano. Y, a
+                    // diferencia del `Delete` + `Move` de antes, `api_key.bin` **no desaparece** ni
+                    // un instante, que es justo lo que aprovechaba otra instancia para pisarlo.
+                    AtomicFile.WriteAllBytes(FilePath, cipher);
 
                     _cached = apiKey.Trim();
                     _loaded = true;
@@ -91,7 +91,6 @@ namespace vmsOpenAcars.Services
                 }
                 catch
                 {
-                    try { if (File.Exists(FilePath + ".tmp")) File.Delete(FilePath + ".tmp"); } catch { }
                     return false;
                 }
             }

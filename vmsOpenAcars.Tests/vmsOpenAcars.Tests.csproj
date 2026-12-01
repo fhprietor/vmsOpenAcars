@@ -228,6 +228,9 @@
     <Compile Include="SimbriefVrefTests.cs" />
     <Compile Include="ConfigBootstrapTests.cs" />
     <Compile Include="ConfigFileWriterTests.cs" />
+    <Compile Include="AtomicFileTests.cs" />
+    <Compile Include="SingleInstanceTests.cs" />
+    <Compile Include="SqlitePragmaTests.cs" />
     <Compile Include="AuthLoginContractTests.cs" />
     <Compile Include="SimbriefAircraftMatchTests.cs" />
     <Compile Include="StabilizedApproachGateTests.cs" />

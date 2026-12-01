@@ -3,6 +3,72 @@
 ---
 
 
+## [1.0.8] — 30/11/2026
+
+**Dos instancias del ACARS a la vez corrompían datos, perdían el aterrizaje y podían borrar la
+configuración.** No existía ningún `Mutex` en el proyecto. El piloto podía abrir el cliente dos veces
+(otro doble clic) y los cuatro daños, en orden de gravedad:
+
+1. **Dos vuelos activos y dos PIREP del mismo vuelo.** Las dos instancias leen el mismo FSUIPC,
+   detectan el mismo toque y filean cada una el suyo. Es corrupción de datos de la aerolínea.
+2. **El registro del aterrizaje se perdía en silencio.** `Services/LandingLogService.cs:922` abría con
+   `Data Source={_dbPath};Version=3;` —**sin `busy_timeout` ni WAL**—; el segundo proceso recibía
+   `database is locked` y `SaveFlight` lo tragaba en un `catch` mudo (línea 400). El piloto no veía
+   nada y el toque desaparecía de `landing_log.sqlite`.
+3. **La configuración podía borrarse sola.** `Helpers/ConfigFileWriter.cs` hacía
+   `WriteAllText(temp)` → **`File.Delete(config)`** → `File.Move(temp, config)`. Entre el `Delete` y el
+   `Move` **el fichero no existe**. `Helpers/ConfigBootstrap.InstallIfMissing` copia la plantilla
+   **solo si no hay config**: si otra instancia guardaba Ajustes en ese hueco, la que arrancaba
+   plantaba `App.Release.config` encima y el piloto perdía URL, aerolínea y claves.
+   `Services/ApiKeyStore.cs:83-86` tenía **el mismo patrón** sobre `api_key.bin`.
+4. **Dos OSD superpuestos y dos voces** (RAAS y anuncios de cabina) hablando a la vez.
+
+**Instancia única** (`Helpers/SingleInstance`, con `SingleInstancePolicy` pura y tests): mutex
+`Local\vmsOpenACars.instance`. El prefijo `Local\` lo deja en la **sesión** del usuario, así que dos
+pilotos con cuentas distintas en el mismo PC **sí** pueden. Se adquiere **lo primero de `Program.Main`**,
+antes de `ConfigBootstrap.InstallIfMissing`: el perdedor no puede escribir nada. `AbandonedMutexException`
+se trata como **adquirido** —el proceso anterior murió sin liberar y no puede bloquear todos los
+arranques siguientes—. El mutex se suelta solo al morir el proceso; `Release()` queda para el test y el
+cierre ordenado.
+
+**Los dos plazos y la trampa del reinicio.** `UI/Forms/SettingsForm.cs:1028-1036` reiniciaba con
+`Process.Start(Application.ExecutablePath)` y **después** `Environment.Exit(0)`: el proceso nuevo nace
+**mientras el viejo aún tiene el mutex**. Un «si ya existe, me voy» inmediato rompería el guardado de
+Ajustes. Por eso: espera **corta de 1,5 s** en el arranque normal (doble clic); si no consigue el
+mutex, avisa a la instancia existente y sale. Y espera **larga de 15 s** cuando el proceso se lanza
+con **`--restart`** (ahora `SettingsForm` pasa ese argumento); si se agota, **arranca igual**
+(*fail-open*: nunca dejar al piloto sin aplicación). El `Updater` relanza el `.exe` **sin argumentos**
+tras matar el proceso viejo, así que con 1,5 s sobra; no se tocó.
+
+**Activar la instancia existente.** La primera crea un `EventWaitHandle` con nombre
+(`Local\vmsOpenACars.activate`); un hilo de fondo de `MainForm` lo espera y hace `BeginInvoke` sobre
+`RestoreFromTray` (restaura de la bandeja, `Show`, `WindowState.Normal`, `Activate`). La segunda solo
+hace `Set()` y sale. Nada de `FindWindow` por título: el título lleva la versión. Todo en `try/catch`:
+si el aviso falla, se sale igual.
+
+**Escrituras atómicas** (`Helpers/AtomicFile`, con test): `File.Replace` cuando el destino existe
+—reemplazo atómico, el fichero **no falta** ni un instante— y `File.Move` cuando no. `ConfigFileWriter`
+escribe el XML a un `MemoryStream` y llama a `AtomicFile.WriteAllBytes`; `ApiKeyStore` llama a
+`AtomicFile.WriteAllBytes`. El `.tmp` se limpia si queda.
+
+**SQLite sin bloqueos** (`Helpers/SqlitePragma`, con test): `LandingLogService.OpenConn()` y
+`NavDataCache.Open()` abren con **`BusyTimeout=5000`** en la cadena —System.Data.SQLite 1.0.119 lo
+acepta, comprobado leyendo `PRAGMA busy_timeout`— y con **`PRAGMA busy_timeout=5000`** en cada
+apertura, que funciona en cualquier versión. **`PRAGMA journal_mode=WAL` se pide una vez por fichero**
+(WAL es persistente). Si la unidad es de red o sincronizada y el modo se rechaza, **no se lanza**: se
+sigue con el modo que devuelva el `PRAGMA`.
+
+- Tests nuevos (12): `SingleInstanceTests` (mutex reales en dos hilos, liberación dentro del plazo,
+  *fail-open* al agotarse y `AbandonedMutexException`), `AtomicFileTests` (destino nuevo, reemplazo sin
+  `.tmp`, bytes y UTF-8 sin BOM) y `SqlitePragmaTests` (WAL, `busy_timeout`, cableado de
+  `LandingLogService` y degradación sin lanzar). **La suite pasa de 1.333 a 1.345.**
+
+**No verificado en vivo**: no se probaron dos instancias reales del `.exe` ni el reinicio de Ajustes
+con la ventana abierta; la comprobación es de compilación y de tests con mutex y ficheros reales.
+
+---
+
+
 ## [1.0.7] — 30/11/2026
 
 **Arrancar motores sin beacon no penalizaba.** Lo reportó un piloto del BE58: «si enciendo el motor sin

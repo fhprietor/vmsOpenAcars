@@ -21,7 +21,64 @@ namespace vmsOpenAcars
         /// The main entry point for the application.
         /// </summary>
         [STAThread]
-        static void Main()
+        static void Main(string[] args)
+        {
+            // ── Instancia única (1.0.8) ─────────────────────────────────────────────
+            // Lo PRIMERO de todo, antes de `ConfigBootstrap.InstallIfMissing` (más abajo): el
+            // perdedor del mutex no puede escribir **nada**. Si llegara a la copia de la plantilla,
+            // un piloto con el ACARS ya abierto podría encontrarse `App.Release.config` encima de su
+            // configuración. Dos instancias, además, filean dos PIREP del mismo vuelo, se pisan el
+            // registro del aterrizaje y superponen dos OSD y dos voces.
+            bool restart = HasArgument(args, "--restart");
+            var instance = new SingleInstance();
+            bool acquired = true; // fail-open: si el mutex no se puede ni crear, el ACARS arranca
+
+            try
+            {
+                instance.TryAcquire(SingleInstancePolicy.WaitFor(restart), out acquired);
+            }
+            catch
+            {
+                acquired = true;
+            }
+
+            // Doble clic normal (1,5 s): si hay otra instancia viva se la trae al frente y esta se va.
+            // Reinicio de Ajustes (15 s): el proceso nuevo nace **mientras el viejo aún tiene el
+            // mutex** (`SettingsForm` hace `Process.Start` y después `Environment.Exit(0)`), así que
+            // un «ya existe, me voy» inmediato rompería el guardado. Si se agota el plazo, arranca
+            // igual: nunca dejar al piloto sin aplicación.
+            if (!acquired && SingleInstancePolicy.ShouldActivateExisting(acquired, restart))
+            {
+                try { SingleInstance.SignalExistingInstance(); } catch { /* el aviso no puede impedir salir */ }
+                return;
+            }
+
+            // La primera instancia crea el evento que escucha su `MainForm`; la segunda solo hará
+            // `Set()`. Se crea antes de la ventana para que un arranque simultáneo no se pierda.
+            EventWaitHandle activation = null;
+            if (acquired)
+            {
+                try { activation = SingleInstance.CreateActivationEvent(); } catch { /* sin aviso, se arranca igual */ }
+            }
+
+            try
+            {
+                RunApplication(activation);
+            }
+            finally
+            {
+                // Cierre ordenado: el mutex se libera solo al morir el proceso, pero soltarlo aquí
+                // deja el siguiente arranque limpio. `Release` no hace nada si no era nuestro.
+                try { activation?.Close(); } catch { /* mejor esfuerzo */ }
+                try { instance.Release(); } catch { /* mejor esfuerzo */ }
+            }
+        }
+
+        /// <summary>
+        /// El arranque de siempre, ya con el mutex en la mano. Separado de <see cref="Main"/> para
+        /// que el orden «mutex → configuración → login → ventana» se lea de un vistazo.
+        /// </summary>
+        private static void RunApplication(EventWaitHandle activation)
         {
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
@@ -66,12 +123,30 @@ namespace vmsOpenAcars
             }
 
             _mainForm = new MainForm();
+            // El hilo de fondo de `MainForm` espera este evento y hace `BeginInvoke` para restaurar
+            // la ventana (de la bandeja si hace falta) cuando otra instancia llama al `Set()`.
+            if (activation != null) _mainForm.ListenForInstanceActivation(activation);
             _mainForm.ConfigBootstrapOutcome = configOutcome;
             _mainForm.ConfigBootstrapDetail  = configDetail;
             // Con la plantilla recién instalada se abren los Ajustes: es donde el piloto mete su URL y
             // su clave de phpVMS, que es justo lo que la plantilla no puede traer.
             _mainForm.OpenSettingsOnStart = configOutcome == ConfigInstallOutcome.Installed;
             Application.Run(_mainForm);
+        }
+
+        /// <summary>
+        /// `true` si la línea de comandos trae el argumento (sin distinguir mayúsculas). El reinicio
+        /// de Ajustes pasa `--restart`; el `Updater` relanza el `.exe` **sin argumentos**, y para eso
+        /// sobra la espera corta.
+        /// </summary>
+        private static bool HasArgument(string[] args, string expected)
+        {
+            if (args == null) return false;
+            foreach (string arg in args)
+            {
+                if (string.Equals(arg, expected, StringComparison.OrdinalIgnoreCase)) return true;
+            }
+            return false;
         }
 
         /// <summary>

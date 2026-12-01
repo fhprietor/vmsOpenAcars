@@ -489,6 +489,9 @@
     <Compile Include="Helpers\ConfigBootstrap.cs" />
     <Compile Include="Helpers\ConfigPlaceholders.cs" />
     <Compile Include="Helpers\ConfigFileWriter.cs" />
+    <Compile Include="Helpers\AtomicFile.cs" />
+    <Compile Include="Helpers\SingleInstance.cs" />
+    <Compile Include="Helpers\SqlitePragma.cs" />
     <Compile Include="Helpers\AuthLoginContract.cs" />
     <Compile Include="Helpers\StabilizedApproachGate.cs" />
     <Compile Include="Helpers\GroundBeaconPolicy.cs" />

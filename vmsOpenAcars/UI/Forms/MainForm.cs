@@ -4,6 +4,7 @@ using System.Configuration;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using vmsOpenAcars.Core.Flight;
@@ -2514,6 +2515,68 @@ private void UpdateMetarPanel(MetarData[] metars)
             this.Show();
             this.WindowState = FormWindowState.Normal;
             this.Activate();
+        }
+
+        /// <summary>
+        /// Escucha a la **segunda instancia** (1.0.8). `Program.Main` adquiere el mutex y crea un
+        /// `EventWaitHandle` con nombre; este hilo de fondo espera su `Set()` y hace `BeginInvoke`
+        /// para traer la ventana al frente, restaurándola de la bandeja si hace falta.
+        ///
+        /// Se usa un evento y no `FindWindow` por título: el título lleva la versión
+        /// (`vmsOpenAcars v1.0.8`), así que buscar por texto dejaría de encontrarla en cada
+        /// actualización. Todo va en `try/catch`: si el aviso falla, la segunda instancia se va igual
+        /// y el ACARS que ya estaba abierto no se entera.
+        /// </summary>
+        internal void ListenForInstanceActivation(EventWaitHandle activation)
+        {
+            if (activation == null) return;
+
+            try
+            {
+                var listener = new Thread(() =>
+                {
+                    // `BeginInvoke` exige el handle de la ventana; el hilo se lanza antes de
+                    // `Application.Run`, así que espera a que exista. Si el formulario se dispone
+                    // antes, el hilo (de fondo) muere con el proceso.
+                    var handleReady = new ManualResetEventSlim(false);
+                    EventHandler onCreated = (s, e) => handleReady.Set();
+                    try
+                    {
+                        HandleCreated += onCreated;
+                        if (IsHandleCreated) handleReady.Set();
+                        handleReady.Wait();
+                        HandleCreated -= onCreated;
+                    }
+                    catch { return; }
+
+                    while (true)
+                    {
+                        try
+                        {
+                            if (!activation.WaitOne()) continue;
+                            if (IsDisposed || Disposing) return;
+
+                            BeginInvoke((Action)(() =>
+                            {
+                                try { RestoreFromTray(); }
+                                catch { /* el aviso no puede tumbar la ventana */ }
+                            }));
+                        }
+                        catch (ObjectDisposedException) { return; }
+                        catch (InvalidOperationException) { return; }
+                        catch (ThreadAbortException) { return; }
+                        catch { /* un fallo del aviso no cierra el ACARS */ }
+                    }
+                });
+
+                listener.IsBackground = true;
+                listener.Name = "vmsOpenACars-instance-activation";
+                listener.Start();
+            }
+            catch
+            {
+                // Sin hilo no hay aviso; el arranque y el mutex ya están resueltos.
+            }
         }
 
         private void ExitFromTray()

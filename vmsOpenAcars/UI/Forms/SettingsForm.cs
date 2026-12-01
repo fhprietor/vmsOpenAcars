@@ -1025,7 +1025,10 @@ namespace vmsOpenAcars.UI.Forms
                     // arranca la instancia nueva y se sale sin pasar por esa enumeración.
                     try
                     {
-                        System.Diagnostics.Process.Start(Application.ExecutablePath);
+                        // `--restart` (1.0.8): el proceso nuevo nace antes de este `Environment.Exit(0)`
+                        // y el mutex de instancia única todavía es del viejo. Con el argumento espera
+                        // hasta 15 s en vez de rendirse y cerrar sin haber guardado.
+                        System.Diagnostics.Process.Start(Application.ExecutablePath, "--restart");
                     }
                     catch (Exception ex)
                     {

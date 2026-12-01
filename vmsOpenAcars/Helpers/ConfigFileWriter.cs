@@ -38,9 +38,12 @@ namespace vmsOpenAcars.Helpers
                 return false;
             }
 
-            // Se lee entero y se escribe por un temporal: un corte a medias deja el `.config` bueno
-            // en su sitio en vez de uno truncado que impide arrancar.
-            string temp = configPath + ".new";
+            // Se lee entero y se escribe por un temporal que sustituye al destino con `File.Replace`
+            // (1.0.8): antes se hacía `Delete(config)` + `Move(temp, config)` y entre las dos
+            // operaciones **el `.config` no existía**. `ConfigBootstrap.InstallIfMissing` copia la
+            // plantilla justo cuando no hay config, así que otra instancia que arrancara en ese hueco
+            // dejaba al piloto sin URL, aerolínea ni claves. Ahora el fichero nunca falta y el
+            // temporal lo limpia `AtomicFile` si algo falla.
             try
             {
                 var docs = new XmlDocument { PreserveWhitespace = true };
@@ -94,20 +97,23 @@ namespace vmsOpenAcars.Helpers
                     node.SetAttribute("value", pair.Value ?? string.Empty);
                 }
 
-                using (var writer = new XmlTextWriter(temp, new UTF8Encoding(false)))
+                byte[] bytes;
+                using (var buffer = new MemoryStream())
                 {
-                    writer.Formatting = Formatting.Indented;
-                    docs.Save(writer);
+                    using (var writer = new XmlTextWriter(buffer, new UTF8Encoding(false)))
+                    {
+                        writer.Formatting = Formatting.Indented;
+                        docs.Save(writer);
+                    }
+                    bytes = buffer.ToArray();
                 }
 
-                if (File.Exists(configPath)) File.Delete(configPath);
-                File.Move(temp, configPath);
+                AtomicFile.WriteAllBytes(configPath, bytes);
                 return true;
             }
             catch (Exception ex)
             {
                 error = ex.Message;
-                try { if (File.Exists(temp)) File.Delete(temp); } catch { /* mejor esfuerzo */ }
                 return false;
             }
         }

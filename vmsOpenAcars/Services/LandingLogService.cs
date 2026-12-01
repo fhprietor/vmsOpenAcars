@@ -919,9 +919,11 @@ namespace vmsOpenAcars.Services
 
         private SQLiteConnection OpenConn()
         {
-            var conn = new SQLiteConnection($"Data Source={_dbPath};Version=3;");
-            conn.Open();
-            return conn;
+            // `busy_timeout` de 5 s y WAL (1.0.8): sin ellos, guardar el aterrizaje mientras otra
+            // instancia (o el LOGBOOK) tiene la base abierta devolvía `database is locked` y el
+            // `catch` mudo de `SaveFlight` (línea 400) lo convertía en «no pasó nada». Ver
+            // `SqlitePragma` para el porqué de aplicarlo en cada apertura y de degradar sin lanzar.
+            return SqlitePragma.Open(_dbPath);
         }
 
         private static void Exec(SQLiteConnection conn, string sql)

@@ -3,6 +3,7 @@ using System;
 using System.Data.SQLite;
 using System.IO;
 using System.Reflection;
+using vmsOpenAcars.Helpers;
 
 namespace vmsOpenAcars.Services
 {
@@ -400,10 +401,10 @@ namespace vmsOpenAcars.Services
 
         private static SQLiteConnection Open()
         {
-            var conn = new SQLiteConnection(
-                $"Data Source={_dbPath};Version=3;Pooling=True;");
-            conn.Open();
-            return conn;
+            // Mismo `busy_timeout` de 5 s y WAL que `LandingLogService` (1.0.8): el caché lo escriben
+            // el hilo de telemetría y el de la interfaz, y sin WAL una lectura podía bloquear la
+            // escritura del AIRAC. Ver `SqlitePragma` para la degradación sin lanzar.
+            return SqlitePragma.Open(_dbPath, pooling: true);
         }
     }
 }

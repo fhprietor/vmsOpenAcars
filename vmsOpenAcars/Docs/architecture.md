@@ -4002,3 +4002,114 @@ Los valores de las dos bandas (15 ft y 50 fpm) son una **decisión del mantenedo
 resolución de los instrumentos y las cifras de este PIREP; no se midió una distribución de errores
 sobre varios vuelos ni se re-voló el caso en vivo. El cambio de puntuación se documenta aquí y en el
 CHANGELOG para que quede auditado.
+
+---
+
+## Instancia única, escrituras atómicas y SQLite con WAL (v1.0.8)
+
+**El problema.** El cliente no tenía ningún `Mutex`: un segundo doble clic abría otra instancia y los
+dos procesos compartían FSUIPC, `landing_log.sqlite`, `vmsOpenACars.exe.config`, `api_key.bin`, el OSD
+y las voces. Los cuatro daños, en orden de gravedad: dos vuelos activos y **dos PIREP del mismo
+toque**; el **registro del aterrizaje perdido en silencio** (`LandingLogService` abría sin
+`busy_timeout` ni WAL y `SaveFlight` tragaba `database is locked` en el `catch` de la línea 400); la
+**configuración borrada** por `ConfigBootstrap.InstallIfMissing` al copiar la plantilla en el hueco
+entre el `File.Delete(config)` y el `File.Move(temp, config)` de `ConfigFileWriter` (mismo patrón en
+`ApiKeyStore` sobre `api_key.bin`); y dos OSD y dos voces a la vez.
+
+### El orden de `Program.Main`
+
+El mutex se adquiere **lo primero**, antes de `Application.EnableVisualStyles` y sobre todo antes de
+`ConfigBootstrap.InstallIfMissing`. La razón es de escritura: el perdedor no puede tocar el `.config`
+ni la plantilla. Solo después, y solo si el mutex es nuestro, se crea el `EventWaitHandle` de
+activación y se sigue con el arranque de siempre (configuración → login → `MainForm`).
+
+`Helpers/SingleInstance` envuelve un `Mutex` con nombre `Local\vmsOpenACars.instance`:
+
+- `Local\` = **sesión de Windows**, no máquina. Dos pilotos con cuentas distintas en el mismo PC
+  pueden volar a la vez; el guard solo impide duplicar dentro de la misma sesión.
+- `TryAcquire(TimeSpan wait, out bool acquired)` **nunca lanza**. Si no puede crear el mutex devuelve
+  `false` con `acquired=false`; `Program` decide el *fail-open*.
+- `AbandonedMutexException` se trata como **adquirido**: el dueño anterior murió sin `Release` y
+  Windows entrega el mutex al que espera. Sin esa rama, un cuelgue sucio bloquearía todos los
+  arranques siguientes.
+- El mutex **no se libera a mano antes de tiempo**: Windows lo suelta al morir el proceso. `Release()`
+  existe para el test y para el `finally` del cierre ordenado.
+
+### Los dos plazos: doble clic normal y reinicio de Ajustes
+
+`SingleInstancePolicy` separa la decisión del mutex para poder probarla sin ventanas:
+
+| Arranque | Espera | Si no adquiere |
+|---|---|---|
+| Doble clic normal | **1,5 s** (`NormalWait`) | avisa a la instancia existente y **sale** |
+| `--restart` (Ajustes) | **15 s** (`RestartWait`) | **arranca igual** (*fail-open*) |
+
+La espera larga existe por una trampa verificada en `UI/Forms/SettingsForm.cs:1028-1036`: el reinicio
+hacía `Process.Start(Application.ExecutablePath)` y **después** `Environment.Exit(0)`. El proceso nuevo
+nace mientras el viejo todavía tiene el mutex; un «si ya existe, me voy» inmediato cerraría el proceso
+nuevo y el guardado de Ajustes no se aplicaría. Ahora `SettingsForm` pasa **`--restart`** y el proceso
+nuevo espera a que el viejo haga `Exit`. Si aun así se agotan los 15 s, arranca: es peor perder los
+ajustes recién guardados que quedarse sin ACARS. El `Updater` relanza el `.exe` **sin argumentos**
+después de matar el proceso viejo; con la espera corta sobra y no se tocó.
+
+### Activar la ventana que ya está abierta
+
+La primera instancia crea un `EventWaitHandle` con nombre, `Local\vmsOpenACars.activate`. Un hilo de
+**fondo** de `MainForm` (`ListenForInstanceActivation`) espera el `Set()` de la segunda y hace
+`BeginInvoke` sobre `RestoreFromTray`: `Show()`, `WindowState = Normal`, `Activate()`. Así la ventana
+vuelve al frente incluso si estaba oculta en la bandeja. La segunda instancia solo hace `Set()` y sale.
+No se usa `FindWindow` por título porque el título lleva la versión (`vmsOpenAcars v1.0.8`) y dejaría
+de encontrarla en cada actualización. Todo va en `try/catch`: si el aviso falla, la segunda sale igual.
+
+El hilo espera a que exista el handle de la ventana (`HandleCreated`) antes de `BeginInvoke`, porque se
+lanza antes de `Application.Run`; y termina en `ObjectDisposedException`/`InvalidOperationException`
+cuando el formulario se cierra.
+
+### Escrituras atómicas (`Helpers/AtomicFile`)
+
+El patrón viejo era `WriteAllText(temp)` → `File.Delete(destino)` → `File.Move(temp, destino)`. Entre
+el `Delete` y el `Move` **el fichero no existe**, y eso es una ventana real para que
+`ConfigBootstrap.InstallIfMissing` (que copia la plantilla solo si falta el config) pise la
+configuración del piloto. `AtomicFile` centraliza la regla:
+
+- **Destino existe** → `File.Replace(temp, destino, null)`: reemplazo atómico del sistema de ficheros,
+  el destino nunca falta y conserva su identidad.
+- **Destino no existe** → `File.Move(temp, destino)`.
+- El temporal se escribe en la **misma carpeta** (File.Replace no cruza volúmenes) y se borra si la
+  operación falla.
+
+`ConfigFileWriter` serializa el XML a un `MemoryStream` y llama a `AtomicFile.WriteAllBytes`;
+`ApiKeyStore` llama a `AtomicFile.WriteAllBytes` con el ciphertext DPAPI. Ya no hay ningún
+`Delete` + `Move` en esos dos caminos.
+
+### SQLite: `busy_timeout` y WAL (`Helpers/SqlitePragma`)
+
+`LandingLogService.OpenConn()` y `NavDataCache.Open()` delegan en `SqlitePragma.Open`:
+
+- La cadena lleva **`BusyTimeout=5000`**. Se comprobó con System.Data.SQLite **1.0.119** que la acepta
+  (abrir una conexión y leer `PRAGMA busy_timeout` devuelve 5000); además se reafirma con
+  **`PRAGMA busy_timeout=5000`** justo después de abrir, que funciona en cualquier versión.
+- **`PRAGMA journal_mode=WAL`** se pide **una vez por ruta de fichero** (WAL es persistente en el
+  fichero) y se recuerda en un `HashSet` con lock. El valor que devuelve el PRAGMA es el que manda.
+- **Degradación sin lanzar**: en una unidad de red o sincronizada el WAL puede rechazarse; si el
+  PRAGMA falla o devuelve otro modo, no se propaga ninguna excepción y la base se sigue usando con el
+  modo que tenga. El registro del aterrizaje no puede perderse por intentar activar un modo que el
+  sistema de ficheros no soporta.
+
+El resultado: el segundo escritor espera hasta 5 s en vez de recibir `database is locked` al instante,
+y el `catch` mudo de `SaveFlight` deja de ser la única salida.
+
+### Tests
+
+- `SingleInstanceTests` (5): nombre `Local\`, dos **hilos** con mutex real (el mutex de Windows es del
+  hilo, un doble en memoria no probaría nada), liberación dentro del plazo, *fail-open* al agotarse
+  —con plazos de milisegundos, no los 15 s reales— y `AbandonedMutexException`.
+- `AtomicFileTests` (4): destino nuevo, reemplazo sin `.tmp` ni restos del viejo, bytes y UTF-8 sin
+  BOM.
+- `SqlitePragmaTests` (3): `journal_mode` = `wal`, `busy_timeout` = 5000, cableado real de
+  `LandingLogService` y degradación en `:memory:` sin lanzar.
+
+**Lo que no se verificó en vivo**: no se abrieron dos instancias reales del `.exe` ni se probó el
+reinicio de Ajustes con la ventana abierta. La comprobación es de compilación y de tests con mutex,
+ficheros y SQLite reales; el comportamiento de Windows al traer al frente una ventana de otro proceso
+(`Activate`) queda pendiente de una prueba manual.
