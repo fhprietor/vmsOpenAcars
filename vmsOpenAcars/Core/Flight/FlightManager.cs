@@ -691,23 +691,28 @@ namespace vmsOpenAcars.Core.Flight
                 bool eng1      = LastRawData?.Eng1Running ?? false;
                 bool eng2      = LastRawData?.Eng2Running ?? false;
                 var readiness  = _engStartMonitor.CheckPreTakeoff(oat, eng1, eng2);
+
+                // La traza del criterio sale **siempre**, con los tres valores que deciden y no solo
+                // con «sin estabilizar». El PIREP `Lqp1y7MRjlnnEWZb` (MD-11F, 01/12/2026) se llevó
+                // −5 pts con la línea «[sin estabilizar]» y ni un número: sin el N2, la presión y la
+                // temperatura no hay forma de distinguir un motor frío de un offset mal leído —que es
+                // exactamente lo que pasaba—. Ver `EngineStartMonitor.DescribeState`.
+                string e1 = _engStartMonitor.Eng1IdleTime > TimeSpan.Zero
+                    ? $"ENG1 idle {(int)_engStartMonitor.Eng1IdleTime.TotalSeconds}s"
+                    : $"ENG1 pre-arrancado";
+                string e2 = _engStartMonitor.Eng2IdleTime > TimeSpan.Zero
+                    ? $"ENG2 idle {(int)_engStartMonitor.Eng2IdleTime.TotalSeconds}s"
+                    : $"ENG2 pre-arrancado";
+                OnLog?.Invoke(
+                    $"Motor: {e1} [{EngineStartMonitor.DescribeEngine(_engStartMonitor.Eng1State)}]  " +
+                    $"{e2} [{EngineStartMonitor.DescribeEngine(_engStartMonitor.Eng2State)}]  OAT {oat:F0}°C",
+                    Theme.MainText);
+
                 if (!readiness.Ready)
                 {
                     _pen.EngineWarmupViolation = true;
                     OnLog?.Invoke($"⚠️ IDLE MOTOR INSUFICIENTE: {readiness.Reason}", Theme.Warning);
                     OnOsdMessage?.Invoke("ENGINE IDLE TIME  ⚠️", OsdSeverity.Warning);
-                }
-                else
-                {
-                    string e1 = _engStartMonitor.Eng1IdleTime > TimeSpan.Zero
-                        ? $"ENG1 idle {(int)_engStartMonitor.Eng1IdleTime.TotalSeconds}s"
-                        : $"ENG1 pre-arrancado";
-                    string e2 = _engStartMonitor.Eng2IdleTime > TimeSpan.Zero
-                        ? $"ENG2 idle {(int)_engStartMonitor.Eng2IdleTime.TotalSeconds}s"
-                        : $"ENG2 pre-arrancado";
-                    string stab1 = _engStartMonitor.Eng1Stabilized ? "STAB ✓" : "sin estabilizar";
-                    string stab2 = _engStartMonitor.Eng2Stabilized ? "STAB ✓" : "sin estabilizar";
-                    OnLog?.Invoke($"Motor: {e1} [{stab1}]  {e2} [{stab2}]  OAT {oat:F0}°C", Theme.MainText);
                 }
                 // Stabilization gate — oil temp + pressure + N2 must be in range for all running engines.
                 bool eng1Stab = !eng1 || _engStartMonitor.Eng1Stabilized;
@@ -715,8 +720,12 @@ namespace vmsOpenAcars.Core.Flight
                 if (!eng1Stab || !eng2Stab)
                 {
                     _pen.EngineStabilizationViolation = true;
-                    string which = (!eng1Stab && !eng2Stab) ? "ENG1+ENG2" : !eng1Stab ? "ENG1" : "ENG2";
-                    OnLog?.Invoke($"⚠️ MOTORES NO ESTABILIZADOS al entrar en pista ({which}) — −5 pts", Theme.Warning);
+                    var failing = new List<string>();
+                    if (!eng1Stab)
+                        failing.Add("ENG1 " + (EngineStartMonitor.DescribeFailure(_engStartMonitor.Eng1State) ?? "sin dato"));
+                    if (!eng2Stab)
+                        failing.Add("ENG2 " + (EngineStartMonitor.DescribeFailure(_engStartMonitor.Eng2State) ?? "sin dato"));
+                    OnLog?.Invoke($"⚠️ MOTORES NO ESTABILIZADOS al entrar en pista ({string.Join(" · ", failing)}) — −5 pts", Theme.Warning);
                     OnOsdMessage?.Invoke("ENGINES NOT STABLE  −5 PTS", OsdSeverity.Warning);
                 }
 

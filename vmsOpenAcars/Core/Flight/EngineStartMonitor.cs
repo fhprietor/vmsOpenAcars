@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace vmsOpenAcars.Core.Flight
 {
@@ -16,6 +17,42 @@ namespace vmsOpenAcars.Core.Flight
         public static EngineReadinessResult Ok() => new EngineReadinessResult(true, null);
         /// <summary>Returns a failing result with a descriptive reason.</summary>
         public static EngineReadinessResult NotReady(string reason) => new EngineReadinessResult(false, reason);
+    }
+
+    /// <summary>
+    /// Estado de estabilización de **un** motor: qué se midió, qué criterio se pudo evaluar y cuál
+    /// falló. Se publica para que la línea de la entrada en pista pueda decir *por qué* un motor no
+    /// está estabilizado.
+    ///
+    /// **El caso que lo obliga es el PIREP `Lqp1y7MRjlnnEWZb`** (TFDi MD-11F, EIDW→BGSF,
+    /// 01/12/2026). El log dejó `Motor: ENG1 idle 1174s [sin estabilizar]  ENG2 idle 1099s [sin
+    /// estabilizar]` y el PIREP cobró −5 pts, **sin un solo número**: ni el N2, ni la presión, ni la
+    /// temperatura de aceite. Una sanción así no se puede ni discutir ni verificar, y ese vuelo la
+    /// cobró por un offset que no era el N2 (ver `FsuipcService`, offsets `0x2008`/`0x2108`).
+    /// </summary>
+    public struct EngineStabilizationState
+    {
+        /// <summary>El motor está en marcha (N1/RPM por encima del umbral de la categoría).</summary>
+        public bool Running;
+        /// <summary>El addon publicó N2 para **este** motor, así que el criterio se evalúa.</summary>
+        public bool N2DataSeen;
+        /// <summary>El addon publicó aceite (temperatura o presión) para **este** motor.</summary>
+        public bool OilDataSeen;
+        /// <summary>N2 en porcentaje, tal cual lo publica el simulador.</summary>
+        public double N2Pct;
+        /// <summary>Presión de aceite en PSI.</summary>
+        public double OilPressPsi;
+        /// <summary>Temperatura de aceite en °C.</summary>
+        public double OilTempDeg;
+        /// <summary>N2 en rango verde (o sin dato que lo desmienta).</summary>
+        public bool N2Ok;
+        /// <summary>Presión de aceite en rango verde (o sin dato).</summary>
+        public bool PressureOk;
+        /// <summary>Temperatura de aceite en rango verde (o sin dato).</summary>
+        public bool TemperatureOk;
+
+        /// <summary>Motor en marcha y los tres criterios en verde.</summary>
+        public bool Stabilized => Running && N2Ok && PressureOk && TemperatureOk;
     }
 
     /// <summary>
@@ -92,17 +129,25 @@ namespace vmsOpenAcars.Core.Flight
         private bool _eng2PrevRunning;
         // Guards against recording a false start on the first cycle after Reset().
         private bool _needsInit = true;
-        // True once any N2 reading > 1% is observed; gates the N2 stabilisation check.
-        private bool _n2DataSeen;
-        // True once any oil temp > 5°C or oil press > 1 PSI is observed; gates the oil criteria check.
-        // Prevents false "not stabilized" when the addon does not write FSUIPC oil offsets (leave at 0).
-        private bool _oilDataSeen;
+
+        // Las guardas de «hay dato» son **por motor**, no globales. Con una sola bandera para los
+        // dos, un addon que publica N2 (o aceite) para un motor y no para el otro dejaba al segundo
+        // sancionado para siempre: la bandera se enganchaba con el bueno y el criterio se evaluaba
+        // contra el 0 del que no publica. Es media trampa del caso `Lqp1y7MRjlnnEWZb`; la otra
+        // mitad era el offset (ver `FsuipcService`).
+        private bool _eng1N2Seen, _eng2N2Seen;
+        private bool _eng1OilSeen, _eng2OilSeen;
 
         // ── UI snapshot properties ───────────────────────────────────────────
+        /// <summary>Estado completo del motor 1: valores medidos y veredicto por criterio.</summary>
+        public EngineStabilizationState Eng1State { get; private set; }
+        /// <summary>Estado completo del motor 2: valores medidos y veredicto por criterio.</summary>
+        public EngineStabilizationState Eng2State { get; private set; }
+
         /// <summary>True when engine 1 meets N2, oil-pressure and oil-temperature criteria.</summary>
-        public bool Eng1Stabilized { get; private set; }
+        public bool Eng1Stabilized => Eng1State.Stabilized;
         /// <summary>True when engine 2 meets N2, oil-pressure and oil-temperature criteria.</summary>
-        public bool Eng2Stabilized { get; private set; }
+        public bool Eng2Stabilized => Eng2State.Stabilized;
 
         /// <summary>
         /// Elapsed time since engine 1 started during monitoring.
@@ -146,13 +191,13 @@ namespace vmsOpenAcars.Core.Flight
                 _needsInit = false;
             }
 
-            // Track N2 data availability (skip N2 criterion when addon doesn't write it)
-            if (eng1Running && n2_1Pct > 1.0) _n2DataSeen = true;
-            if (eng2Running && n2_2Pct > 1.0) _n2DataSeen = true;
+            // Track N2 data availability, per engine (skip N2 criterion when addon doesn't write it)
+            if (eng1Running && n2_1Pct > 1.0) _eng1N2Seen = true;
+            if (eng2Running && n2_2Pct > 1.0) _eng2N2Seen = true;
 
-            // Track oil data availability (skip oil criteria when addon doesn't write FSUIPC offsets)
-            if (eng1Running && (oilTemp1Deg > 5.0 || oilPress1Psi > 1.0)) _oilDataSeen = true;
-            if (eng2Running && (oilTemp2Deg > 5.0 || oilPress2Psi > 1.0)) _oilDataSeen = true;
+            // Track oil data availability, per engine (skip oil criteria when addon doesn't write FSUIPC offsets)
+            if (eng1Running && (oilTemp1Deg > 5.0 || oilPress1Psi > 1.0)) _eng1OilSeen = true;
+            if (eng2Running && (oilTemp2Deg > 5.0 || oilPress2Psi > 1.0)) _eng2OilSeen = true;
 
             // Engine 1 start/stop transition
             if (eng1Running && !_eng1PrevRunning)
@@ -169,8 +214,8 @@ namespace vmsOpenAcars.Core.Flight
             _eng1PrevRunning = eng1Running;
             _eng2PrevRunning = eng2Running;
 
-            Eng1Stabilized = eng1Running && IsStabilized(n2_1Pct, oilPress1Psi, oilTemp1Deg);
-            Eng2Stabilized = eng2Running && IsStabilized(n2_2Pct, oilPress2Psi, oilTemp2Deg);
+            Eng1State = Evaluate(eng1Running, n2_1Pct, oilPress1Psi, oilTemp1Deg, _eng1N2Seen, _eng1OilSeen);
+            Eng2State = Evaluate(eng2Running, n2_2Pct, oilPress2Psi, oilTemp2Deg, _eng2N2Seen, _eng2OilSeen);
         }
 
         /// <summary>
@@ -197,21 +242,99 @@ namespace vmsOpenAcars.Core.Flight
         {
             _eng1StartedAt   = _eng2StartedAt   = null;
             _eng1PrevRunning = _eng2PrevRunning = false;
-            Eng1Stabilized   = Eng2Stabilized   = false;
-            _n2DataSeen      = false;
-            _oilDataSeen     = false;
-            _needsInit       = true;
+            Eng1State        = default(EngineStabilizationState);
+            Eng2State        = default(EngineStabilizationState);
+            _eng1N2Seen = _eng2N2Seen = false;
+            _eng1OilSeen = _eng2OilSeen = false;
+            _needsInit   = true;
+        }
+
+        // ── Traza del criterio ───────────────────────────────────────────────
+        //
+        // Estas tres funciones son la mitad del arreglo: el criterio se cobraba sin publicar ni un
+        // número. Son `internal` para poder fijarlas con tests (`InternalsVisibleTo`), y escriben
+        // `s/d` —sin dato— cuando el addon no publica el campo, porque entonces ese criterio **no**
+        // se evalúa: callarlo sería volver a lo de antes.
+
+        /// <summary>
+        /// Traza completa con las cifras que deciden: `N2 59% · OIL 62°C/45PSI`. Si un criterio falla,
+        /// lleva su umbral al lado (`N2 57% &lt; 58%`), y si no hay dato, `s/d`.
+        /// </summary>
+        internal static string DescribeState(EngineStabilizationState s)
+        {
+            string n2 = !s.N2DataSeen
+                ? "N2 s/d"
+                : s.N2Ok ? $"N2 {s.N2Pct:F0}%"
+                         : $"N2 {s.N2Pct:F0}% < {N2_IDLE_MIN_PCT:F0}%";
+
+            string oil;
+            if (!s.OilDataSeen)
+            {
+                oil = "OIL s/d";
+            }
+            else
+            {
+                string temp  = s.TemperatureOk ? $"{s.OilTempDeg:F0}°C"
+                                               : $"{s.OilTempDeg:F0}°C < {OIL_TEMP_GREEN_DEG:F0}°C";
+                string press = s.PressureOk ? $"{s.OilPressPsi:F0}PSI"
+                                            : $"{s.OilPressPsi:F0}PSI < {OIL_PRESS_GREEN_PSI:F0}PSI";
+                oil = $"OIL {temp}/{press}";
+            }
+            return n2 + " · " + oil;
+        }
+
+        /// <summary>
+        /// Motivo del fallo, o `null` si el motor no corre o está estabilizado. Es lo que va en la
+        /// línea de la penalización: `(ENG2 N2 0% &lt; 58%)`.
+        /// </summary>
+        internal static string DescribeFailure(EngineStabilizationState s)
+        {
+            if (!s.Running || s.Stabilized) return null;
+
+            var parts = new List<string>();
+            if (s.N2DataSeen && !s.N2Ok)
+                parts.Add($"N2 {s.N2Pct:F0}% < {N2_IDLE_MIN_PCT:F0}%");
+            if (s.OilDataSeen && !s.TemperatureOk)
+                parts.Add($"aceite {s.OilTempDeg:F0}°C < {OIL_TEMP_GREEN_DEG:F0}°C");
+            if (s.OilDataSeen && !s.PressureOk)
+                parts.Add($"presión {s.OilPressPsi:F0}PSI < {OIL_PRESS_GREEN_PSI:F0}PSI");
+
+            return parts.Count == 0 ? null : string.Join(" · ", parts);
+        }
+
+        /// <summary>
+        /// Texto del corchete de la línea `Motor:`: `STAB ✓ N2 59% · OIL 62°C/45PSI` cuando está
+        /// estable, el fallo cuando no (`N2 0% &lt; 58%`), y `—` cuando el motor no corre.
+        /// </summary>
+        internal static string DescribeEngine(EngineStabilizationState s)
+        {
+            if (!s.Running) return "—";
+            string failure = DescribeFailure(s);
+            return failure ?? "STAB ✓ " + DescribeState(s);
         }
 
         // ── Private helpers ──────────────────────────────────────────────────
 
-        private bool IsStabilized(double n2Pct, double oilPressPsi, double oilTempDeg)
+        /// <summary>
+        /// Veredicto de un motor. Cada criterio se **omite** cuando no hay dato para ese motor: la
+        /// guarda es suya y no se contagia del otro.
+        /// </summary>
+        private static EngineStabilizationState Evaluate(
+            bool running, double n2Pct, double oilPressPsi, double oilTempDeg,
+            bool n2Seen, bool oilSeen)
         {
-            // Skip each criterion when the addon does not write the corresponding FSUIPC offset.
-            bool n2Ok    = !_n2DataSeen   || n2Pct      >= N2_IDLE_MIN_PCT;
-            bool pressOk = !_oilDataSeen  || oilPressPsi >= OIL_PRESS_GREEN_PSI;
-            bool tempOk  = !_oilDataSeen  || oilTempDeg  >= OIL_TEMP_GREEN_DEG;
-            return n2Ok && pressOk && tempOk;
+            return new EngineStabilizationState
+            {
+                Running       = running,
+                N2DataSeen    = n2Seen,
+                OilDataSeen   = oilSeen,
+                N2Pct         = n2Pct,
+                OilPressPsi   = oilPressPsi,
+                OilTempDeg    = oilTempDeg,
+                N2Ok          = !n2Seen  || n2Pct       >= N2_IDLE_MIN_PCT,
+                PressureOk    = !oilSeen || oilPressPsi  >= OIL_PRESS_GREEN_PSI,
+                TemperatureOk = !oilSeen || oilTempDeg   >= OIL_TEMP_GREEN_DEG,
+            };
         }
 
         private static EngineReadinessResult EvalEngine(

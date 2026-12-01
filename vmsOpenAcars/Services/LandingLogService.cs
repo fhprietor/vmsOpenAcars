@@ -462,9 +462,11 @@ namespace vmsOpenAcars.Services
                         // publica» o «motor parado», y no hay manera de distinguirlos.
                         cmd.Parameters.AddWithValue("@eng1n1",   Param(s.Eng1Pct));
                         cmd.Parameters.AddWithValue("@eng2n1",   Param(s.Eng2Pct));
-                        // El N2 va por el mismo camino y por el mismo motivo: `0x2220`/`0x2420` se
-                        // quedan a cero en los addons que no los escriben (documentado en el propio
-                        // `FsuipcService`), así que un 0 es «no lo sé» y se guarda NULL.
+                        // El N2 va por el mismo camino y por el mismo motivo: el `FLOAT64` de
+                        // `0x2008`/`0x2108` se queda a cero en los addons que no lo escriben, así
+                        // que un 0 es «no lo sé» y se guarda NULL. (Hasta la 1.0.9 se leía
+                        // `0x2220`/`0x2420`, que no son N2: el MD-11F del PIREP
+                        // `Lqp1y7MRjlnnEWZb` guardó 65.515 % – 13.025.521 %.)
                         cmd.Parameters.AddWithValue("@eng1n2",   Param(s.Eng1N2Pct));
                         cmd.Parameters.AddWithValue("@eng2n2",   Param(s.Eng2N2Pct));
                         cmd.Parameters.AddWithValue("@flaps",    Param(s.FlapsPct));

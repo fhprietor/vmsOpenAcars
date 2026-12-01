@@ -750,7 +750,7 @@ Monitorea el tiempo de ralentí de cada motor desde el arranque hasta el despegu
 | ≥ 5 °C | 120 s (2 min) |
 | < 5 °C (cold soak) | 300 s (5 min) |
 
-**Criterios de estabilización (por motor):** N2 ≥ 58 % + presión de aceite ≥ 15 PSI + temperatura de aceite ≥ 40 °C. Si el addon no escribe el offset N2 (siempre 0), el criterio N2 se omite (`_n2DataSeen` guard).
+**Criterios de estabilización (por motor):** N2 ≥ 58 % + presión de aceite ≥ 15 PSI + temperatura de aceite ≥ 40 °C. El N2 sale del `+0x08` del bloque FLOAT64 (`0x2008`/`0x2108`, el mismo campo que en un pistón es el RPM); hasta la 1.0.9 se leía `0x2220`/`0x2420`, que no son N2. Si el addon no escribe el dato **de ese motor**, su criterio se omite (guardas `_eng1N2Seen`/`_eng2N2Seen`/`_eng1OilSeen`/`_eng2OilSeen`, por motor desde la 1.0.9). La entrada en pista publica la traza con las cifras y el umbral (`EngineStartMonitor.DescribeState`/`DescribeFailure`).
 
 **Patrón `_needsInit`:** en el primer ciclo tras `Reset()`, `_eng1PrevRunning` se inicializa desde el estado actual del simulador — garantiza que motores ya en marcha al iniciar el vuelo no generen un falso "arranque tardío". Consecuencia: `Eng1IdleTime == TimeSpan.Zero` para motores pre-arrancados; el panel muestra `STAB ✓` / `CALENTANDO...` en su lugar.
 

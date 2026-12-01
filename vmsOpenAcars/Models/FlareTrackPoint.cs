@@ -86,13 +86,15 @@ namespace vmsOpenAcars.Models
 
         /// <summary>
         /// **N2 del motor 1, en porcentaje (0–100)** — la bobina de alta presión, la que dice si el
-        /// motor está girando de verdad. Se lee del offset `0x2220` (`DWORD`, 0–16384 = 0–100 %) en
-        /// `Services/FsuipcService.cs`, declarado en la línea 108 y convertido a porcentaje en la 601.
+        /// motor está girando de verdad. Se lee del offset `0x2008` (`FLOAT64`, %) en
+        /// `Services/FsuipcService.cs`: el +0x08 del bloque de cada motor, el mismo campo que en un
+        /// pistón es el RPM. Hasta la 1.0.9 se leía `0x2220`, que no es N2 (es el fuel flow corregido
+        /// del motor 3) y guardaba aquí valores de 65.515 % a 13.025.521 % en el MD-11F del PIREP
+        /// `Lqp1y7MRjlnnEWZb`.
         ///
         /// **`null` cuando el addon no escribe el offset.** `FsuipcService` documenta ese caso en su
-        /// propio campo (`N2_1`, línea 1837: «0 when addon does not write offset 0x2220») y aquí se
-        /// respeta: un 0 guardado se leería como «motor parado» en mitad del descenso, que es
-        /// exactamente el error que se evita en el radioaltímetro.
+        /// propio campo (`N2_1`) y aquí se respeta: un 0 guardado se leería como «motor parado» en
+        /// mitad del descenso, que es exactamente el error que se evita en el radioaltímetro.
         /// </summary>
         public double? Eng1N2Pct { get; set; }
 

@@ -94,13 +94,22 @@ namespace vmsOpenAcars.Services
         private readonly Offset<double> _eng1ReverserOffset = new Offset<double>(0x207C);
         /// <summary>0x217C · FLOAT64 · reversor motor 2 (0.0–1.0)</summary>
         private readonly Offset<double> _eng2ReverserOffset = new Offset<double>(0x217C);
-        /// <summary>0x2220 · DWORD · N2 bobina de alta presión motor 1 (0–16384 = 0–100%)</summary>
-        private readonly Offset<int> _eng1N2Offset = new Offset<int>(0x2220);
-        /// <summary>0x2420 · DWORD · N2 bobina de alta presión motor 2 (0–16384 = 0–100%)</summary>
-        private readonly Offset<int> _eng2N2Offset = new Offset<int>(0x2420);
+        // N2: **no tiene offset propio**, es el +0x08 del bloque FLOAT64 de cada motor — el mismo
+        // campo que en un pistón es el RPM del eje. Se lee con `_eng1RpmF64`/`_eng2RpmF64` (0x2008 /
+        // 0x2108, % en turbina) y se decide por categoría al construir `RawTelemetryData`.
+        //
+        // Hasta la 1.0.9 se leía aquí `0x2220`/`0x2420` como DWORD 0–16384, «por analogía» con la
+        // tabla INT16. En el bloque de FSUIPC no hay N2 en esas direcciones: `0x2220` es el **fuel
+        // flow corregido del motor 3** (FLOAT64, lb/h) y `0x2420` cae fuera de los cuatro bloques de
+        // motor. En un bimotor el motor 3 no existe, las dos direcciones devolvían 0 y la guarda de
+        // «sin dato» omitía el criterio en silencio; **en un trimotor el motor 3 sí existe**, el
+        // criterio se enganchaba y se evaluaba con los bits bajos de un `double`. El PIREP real
+        // `Lqp1y7MRjlnnEWZb` (TFDi MD-11F, EIDW→BGSF, 01/12/2026) guardó N2 entre **65.515 % y
+        // 13.025.521 %** y el motor 2 siempre en 0: −5 pts en cada vuelo, con el panel enseñando el
+        // N1 amarillo. Ver `EngineStartMonitor`.
 
         // ---- Turboprop / Piston — bloque FLOAT64 (FSUIPC7/MSFS) ----
-        /// <summary>0x2008/0x2108 · FLOAT64 · RPM eje motor</summary>
+        /// <summary>0x2008/0x2108 · FLOAT64 · RPM del eje en pistón; **N2 en % en turbina** (mismo campo)</summary>
         private readonly Offset<double> _eng1RpmF64 = new Offset<double>(0x2008);
         private readonly Offset<double> _eng2RpmF64 = new Offset<double>(0x2108);
         /// <summary>0x2028/0x2128 · FLOAT64 · Throttle lever % (0–100)</summary>
@@ -850,9 +859,15 @@ namespace vmsOpenAcars.Services
             float throt_1 = (float)_eng1ThrottleF64.Value;
             float throt_2 = (float)_eng2ThrottleF64.Value;
 
-            // N2 (DWORD 0–16384 → %)
-            float n2_1 = (float)(_eng1N2Offset.Value / 16384.0 * 100.0);
-            float n2_2 = (float)(_eng2N2Offset.Value / 16384.0 * 100.0);
+            // N2 (en turbina el +0x08 del bloque FLOAT64 ya es el N2 en %; ver la nota de los
+            // offsets). En un pistón ese mismo campo es el RPM del eje y no se usa como N2: se deja
+            // en 0 para que la guarda de «sin dato» deje el criterio sin evaluar, como antes.
+            float n2_1 = 0f, n2_2 = 0f;
+            if (_currentEngineCategory != AircraftCategory.Piston)
+            {
+                n2_1 = rpm_1;
+                n2_2 = rpm_2;
+            }
             // Reverser ratio (FLOAT64 0.0–1.0 → %)
             float rev1Pct = (float)(_eng1ReverserOffset.Value * 100.0);
             float rev2Pct = (float)(_eng2ReverserOffset.Value * 100.0);
@@ -2377,9 +2392,9 @@ namespace vmsOpenAcars.Services
         // Motores Jet (N1 / N2 / Reverser)
         public float N1_1    { get; set; }
         public float N1_2    { get; set; }
-        /// <summary>N2 high-pressure spool % for engine 1; 0 when addon does not write offset 0x2220.</summary>
+        /// <summary>N2 high-pressure spool % for engine 1; 0 when addon does not write 0x2008 (or piston).</summary>
         public float N2_1    { get; set; }
-        /// <summary>N2 high-pressure spool % for engine 2; 0 when addon does not write offset 0x2420.</summary>
+        /// <summary>N2 high-pressure spool % for engine 2; 0 when addon does not write 0x2108 (or piston).</summary>
         public float N2_2    { get; set; }
         /// <summary>Thrust reverser deployment % for engine 1 (0–100); from FLOAT64 offset 0x207C.</summary>
         public float Rev1Pct { get; set; }

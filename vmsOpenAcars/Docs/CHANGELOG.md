@@ -3,6 +3,48 @@
 ---
 
 
+## [1.0.10] — 01/12/2026
+
+**El N2 se leía en un offset que no es N2, y un trimotor lo destapó.** El criterio `Engine
+Stabilization` (−5 pts) comparaba `N2 ≥ 58 %` con lo que hubiera en `0x2220`/`0x2420`, leídos como
+`DWORD 0–16384`. En el bloque FLOAT64 de FSUIPC esas direcciones **no son N2**: `0x2220` es el
+**fuel flow corregido del motor 3** (`FLOAT64`, lb/h) y `0x2420` cae fuera de los cuatro bloques de
+motor. El N2 es el `+0x08` de cada bloque —`0x2008`/`0x2108`, `FLOAT64` en %—, el mismo campo que en
+un pistón es el RPM del eje.
+
+- **Por qué nunca había saltado**: en un bimotor los motores 3 y 4 no existen, las dos direcciones
+  devuelven 0 y la guarda de «sin dato» omitía el criterio **en silencio**. En un **trimotor** el
+  motor 3 sí existe, la guarda se enganchaba con basura y el criterio se evaluaba de verdad contra
+  ella. Los 1.354 tests y las decenas de PIREP anteriores no podían verlo: ninguno era de tres
+  motores.
+- **El caso real** —PIREP `Lqp1y7MRjlnnEWZb` (TFDi MD-11F, EIDW→BGSF, 01/12/2026, cliente 1.0.9)—:
+  −5 pts y **95/100**. El log dejó `Motor: ENG1 idle 1174s [sin estabilizar]  ENG2 idle 1099s [sin
+  estabilizar]` **sin un solo número**, así que la sanción no se podía ni discutir ni verificar.
+- **La prueba está en el logbook del piloto** (`landing_log.sqlite`, vuelo 19, tabla `flare_track`,
+  89 muestras): `eng1_n2_pct` entre **65.515,95 % y 13.025.521 %**, las 57 muestras no nulas todas
+  distintas y cambiando cada 0,12 s; `eng2_n2_pct` **NULL en las 89**. Son los bits bajos de un
+  `double` leídos como entero: `13.025.521 × 16.384 / 100 ≈ 2,13·10⁹`, el máximo de un `int32`. El
+  N1 del mismo vuelo, en cambio, era correcto (48,02–70,00 %, los dos motores iguales).
+- **El motor 2 fallaba siempre** (`0x2420` = 0): en un trimotor el −5 estaba garantizado en **todos**
+  los vuelos y el motor 1 dependía del frame. Como el panel pinta la barra de **N1** con el veredicto
+  de N2/aceite, el piloto veía «motor 2 en amarillo» y lo leía como una sanción por el N1.
+- **Guarda por motor** (`EngineStartMonitor`): `_n2DataSeen`/`_oilDataSeen` eran globales, así que un
+  addon que publica el dato de un motor y no del otro dejaba al segundo sancionado para siempre.
+  Ahora son `_eng1N2Seen`/`_eng2N2Seen`/`_eng1OilSeen`/`_eng2OilSeen` y cada criterio se omite solo
+  para el motor que no publica.
+- **Traza del criterio**: la línea de la entrada en pista sale **siempre** y lleva cifra y umbral
+  (`[STAB ✓ N2 59% · OIL 62°C/45PSI]` / `[N2 0% < 58%]`), y la penalización dice qué motor y por qué
+  (`(ENG2 N2 0% < 58%)`). Con `s/d` cuando el addon no publica el campo, para no callar lo que no se
+  midió. `DescribeState`/`DescribeFailure`/`DescribeEngine` son `internal` y los fija
+  `EngineStartMonitorTests` (8 métodos).
+- **Lo que el arreglo NO cambia**: el umbral del 58 %, que sigue igual. Al corregir el offset el
+  criterio N2 pasa a evaluarse de verdad en **toda** la flota, y un jet a ralentí ronda ese valor:
+  hay que medir dos o tres tipos antes de decidir si 58 % es el número.
+- Tests: **1.362** (1.361 pasan, 1 se omite sola).
+
+---
+
+
 ## [1.0.9] — 30/11/2026
 
 **`OFP MISMATCH` con el MD-11 de carga correcto.** La 1.0.4 arregló el B77F aceptando cualquiera de

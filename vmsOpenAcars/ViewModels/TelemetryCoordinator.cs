@@ -291,9 +291,12 @@ namespace vmsOpenAcars.ViewModels
                 GsKt         = e.GroundSpeedKt,
                 Eng1Pct      = e.N1_1 > 0f ? (double?)e.N1_1 : null,
                 Eng2Pct      = e.N1_2 > 0f ? (double?)e.N1_2 : null,
-                // El N2 sí existe en FSUIPC (`0x2220`/`0x2420`, DWORD 0–16384 → %): se guarda con el
-                // mismo criterio que el N1 —un 0 es «no lo publica» o «motor parado», y no hay manera
-                // de distinguirlos, así que va `null` en vez de un cero que se leería como parado—.
+                // El N2 es el +0x08 del bloque FLOAT64 de cada motor (`0x2008`/`0x2108`, %), el mismo
+                // campo que en un pistón es el RPM. Se guarda con el mismo criterio que el N1 —un 0 es
+                // «no lo publica» o «motor parado», y no hay manera de distinguirlos, así que va
+                // `null` en vez de un cero que se leería como parado—.
+                // Hasta la 1.0.9 se leía `0x2220`/`0x2420`, que no son N2: el vuelo 19 del logbook
+                // del piloto (MD-11F, `Lqp1y7MRjlnnEWZb`) guardó aquí 65.515 % – 13.025.521 %.
                 Eng1N2Pct    = e.N2_1 > 0f ? (double?)e.N2_1 : null,
                 Eng2N2Pct    = e.N2_2 > 0f ? (double?)e.N2_2 : null,
                 FlapsPct     = e.FlapsPercent,
