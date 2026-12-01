@@ -3,6 +3,49 @@
 ---
 
 
+## [1.0.9] — 30/11/2026
+
+**`OFP MISMATCH` con el MD-11 de carga correcto.** La 1.0.4 arregló el B77F aceptando cualquiera de
+los cuatro identificadores del plan (`icao_code`, `base_type`, `list_type`, `internal_id`), pero con
+**igualdad exacta** (`Trim` + `OrdinalIgnoreCase`). El B77F se salvó porque SimBrief publica
+`base_type = B77F` además del `icao_code = B77L`. **El MD-11 no tiene esa suerte**, y no por lo que
+supuso la primera hipótesis: el XML real de un MD-11F carguero (30/11/2026) publica
+`icao_code = MD11` y el subtipo **`MD1F`** —un solo `1`— en `base_type`/`list_type`/`internal_id`.
+`MD11` es el designador ICAO del tipo —pasajeros **y** carga—; `MD1F` es un código **propio de
+SimBrief**, no ICAO; y `MD11F` tampoco es ICAO, es la convención de la aerolínea o del addon. Con
+igualdad exacta, una licitación `MD11F` no casa con `MD11` ni con `MD1F` y el OFP correcto se rechaza.
+
+- **La generalización que explica los dos casos**: SimBrief publica el **designador ICAO del tipo**
+  en `icao_code`/`icaocode` y un **código propio de subtipo** en `base_type`/`list_type`/
+  `internal_id`; para el 777F el subtipo es `B77F`, para el MD-11F es `MD1F`. Comparar los cuatro
+  sigue siendo necesario, pero no basta con la igualdad.
+- **Se compara por notación, no se relaja el criterio** (`Helpers/AircraftTypeMatch`, con
+  `Canonical`): se quita todo lo que no sea letra o dígito (guiones, espacios, puntos) y **una `F`
+  final** de carga. `MD11F`, `MD-11F` y `MD11` canonizan a `MD11` y casan; el caso real se resuelve
+  por `icao_code = MD11`, **no** por `base_type`. **`MD1F` no se equipara con `MD11`**: sus canónicas
+  son `MD1` y `MD11`, e igualarlas exigiría quitar dígitos, que es un comodín demasiado peligroso.
+- **La guarda de la 1.0.4 sigue en pie**: `B77F` canoniza a `B77`, y `B77` **no** es `B77L` ni
+  `B77W`. Un **B77W** contra un OFP de **B77L/B77F** **sigue avisando**, y
+  `SimbriefAircraftMatchTests.B77W_ContraB77L_B77F_SigueAvisando` lo fija expresamente porque es
+  justo lo que se puede perder al tocar la comparación. Tampoco basta el prefijo (`B772` contra
+  `B77W`/`B77L` sigue en `false`) ni la canonicalización es un comodín (`A20N` ≠ `A21N`, `B738` ≠
+  `B739`); la `F` **solo** se quita al final (`A3F20` no colisiona con `A320`).
+- **Sin dato no se acepta** (`null`, vacío y `????`): con la canonicalización, dos `????` habrían
+  quedado como dos cadenas vacías iguales, así que `MatchesAny` filtra por `IsKnown`.
+- **El rechazo deja rastro en el log** (`UI/Forms/FlightPlannerForm.cs`): el «OFP MISMATCH» escribe
+  el tipo de la licitación **y** los cuatro códigos del OFP (más `aircraft`) en el log de ACARS y en
+  el cuadro de la ventana. El diálogo no cambia. Así el próximo reporte trae el dato dentro.
+- Tests nuevos (9): `SimbriefAircraftMatchTests` pasa de 6 a 15 métodos, con el **caso literal** del
+  MD-11F (`MD11F`/`MD11`/`MD-11F`/`MD1F` contra `MD11`/`MD1F`/`MD1F`/`MD1F`/`MD11`, y `MD11` contra
+  `MD1F` en `false`) —el que fija por cuál identificador casa—, la dirección simétrica, la guarda del
+  B77W, `B77F` contra `B77L/B77F`, `B772`, los dos negativos de comodín y la `F` solo al final.
+  **La suite pasa de 1 345 a 1 354.**
+- **No reproducido por nosotros en vivo**: la cuenta de desarrollo de SimBrief (`pilotopobre`) tiene
+  como último plan un BE58, así que el cliente no se probó contra este OFP. El XML lo generó el
+  mantenedor y es el que fija el test con sus valores literales; lo demás es la regla y la suite.
+
+---
+
 ## [1.0.8] — 30/11/2026
 
 **Dos instancias del ACARS a la vez corrompían datos, perdían el aterrizaje y podían borrar la

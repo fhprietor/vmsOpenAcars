@@ -10,6 +10,7 @@ silencio y llegaron a publicarse versiones con 5 releases de retraso.
 | `PRIMEROS_PASOS.md` | **Pilotos nuevos** | Alta en phpVMS, API key, descarga e instalación |
 | `NOTAS-PILOTOS-1.0.7.md` | **Pilotos** | **Beacon con motor en marcha**: arrancar sin beacon ahora penaliza 5 puntos (antes el chequeo solo corría en el aire). Incluye la tabla con hotel mode, liberación de hélice y switch compartido |
 | `NOTAS-PILOTOS-1.0.8.md` | **Pilotos** | Una sola instancia del ACARS (la segunda trae al frente la que ya está) y escrituras seguras de configuración y bases de datos |
+| `NOTAS-PILOTOS-1.0.9.md` | **Pilotos** | El OFP de un carguero se acepta aunque SimBrief y la flota lo escriban distinto (`MD11F`/`MD11`, `B77F`/`B77L`), y un rechazo dice ahora los dos códigos |
 | `NOTAS-PILOTOS-1.0.6.md` | **Pilotos** | **La aproximación estabilizada, por clase de avión**: compuerta a 500 ft y alabeo 30° en aviones ligeros, 1.000 ft y 15° en jets. Explica el caso del BE58 sancionado con la regla de un 777 |
 | `NOTAS-PILOTOS-1.0.5.md` | **Pilotos** | **El actualizador ya actualiza**: `Application.Exit()` en el camino de actualización lanzaba «Colección modificada», el cliente se quedaba abierto y el Updater no podía copiar. Incluye la instrucción de actualizar una vez a mano |
 | `NOTAS-PILOTOS-1.0.4.md` | **Pilotos** | **El `OFP MISMATCH` con el avión correcto**: la licitación pedía B77F y el OFP publica ese 777F como B77L en `icao_code` y B77F en su familia. Se explica el falso aviso y que ahora se aceptan los cuatro identificadores |

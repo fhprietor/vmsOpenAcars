@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text;
 
 namespace vmsOpenAcars.Helpers
 {
@@ -45,25 +46,70 @@ namespace vmsOpenAcars.Helpers
         /// <summary>¿Hay dato de verdad, o es vacío / el centinela «????»?</summary>
         /// <summary>
         /// `true` si **alguno** de los códigos que publica el OFP coincide con el tipo que pide la
-        /// licitación. No relaja la comparación: sigue siendo igualdad exacta, solo que contra **todos**
-        /// los identificadores del plan en vez de uno.
+        /// licitación, comparando por **notación** y no por igualdad de cadena.
         ///
         /// Por qué (27/11/2026): un 777F trae `icao_code = B77L` —el designador ICAO de la serie— y
         /// `base_type`/`list_type`/`internal_id = B77F`. La licitación pedía **B77F**, así que comparar
         /// solo `icao_code` avisaba de un «OFP mismatch» con el avión correcto. Aceptar cualquiera de
         /// los cuatro mantiene el aviso donde importa: un **B77W** contra un **B77L** no comparte
         /// ninguno y sigue avisando.
+        ///
+        /// Por qué la canonicalización (30/11/2026, con el XML real de un MD-11F carguero): **`MD11`
+        /// es el designador ICAO del MD-11 tanto en pasajeros como en carga**, y SimBrief lo publica
+        /// en `icao_code`/`icaocode`; en `base_type`/`list_type`/`internal_id` publica su propio
+        /// código de subtipo, que para el MD-11F es **`MD1F`** (un solo `1`) y que **no es ICAO**.
+        /// `MD11F` tampoco es ICAO: es la convención de la aerolínea o del addon. Con igualdad exacta
+        /// la licitación `MD11F` no casaba con `MD11` ni con `MD1F`, y el OFP correcto se rechazaba.
+        /// Se comparan las formas canónicas —sin guiones, espacios ni puntos, y sin una `F` final de
+        /// carga—, no las cadenas; el caso se resuelve por `icao_code = MD11` (`MD11F` → `MD11`).
+        /// `MD1F` y `MD11` **no se equiparan**: sus canónicas son `MD1` y `MD11`.
+        ///
+        /// **Lo que no se relaja:** la canonicalización no es un comodín de familia. `B77F` canoniza a
+        /// `B77`, que **no** es `B77L` ni `B77W`, así que el aviso de un B77W contra un OFP de
+        /// B77L/B77F —lo que pidió el mantenedor en la 1.0.4— sigue saltando. Ese es el test que fija
+        /// la guarda (`SimbriefAircraftMatchTests.B77W_ContraB77L_B77F_SigueAvisando`). Sin dato
+        /// (`null`, vacío, `????`) se sigue degradando a `false`.
         /// </summary>
         internal static bool MatchesAny(string selected, params string[] ofpCodes)
         {
-            if (string.IsNullOrWhiteSpace(selected) || ofpCodes == null) return false;
+            // `????` no es un tipo: sin este filtro, su forma canónica sería la cadena vacía y dos
+            // desconocidos se darían por iguales.
+            if (ofpCodes == null || !IsKnown(selected)) return false;
+
             string objetivo = selected.Trim();
+            string canonObjetivo = Canonical(objetivo);
             foreach (string codigo in ofpCodes)
             {
-                if (string.IsNullOrWhiteSpace(codigo)) continue;
-                if (string.Equals(codigo.Trim(), objetivo, StringComparison.OrdinalIgnoreCase)) return true;
+                if (!IsKnown(codigo)) continue;
+                string actual = codigo.Trim();
+                if (string.Equals(actual, objetivo, StringComparison.OrdinalIgnoreCase)) return true;
+                if (canonObjetivo.Length > 0 &&
+                    string.Equals(Canonical(actual), canonObjetivo, StringComparison.Ordinal)) return true;
             }
             return false;
+        }
+
+        /// <summary>
+        /// **La forma canónica de un designador: solo letras y dígitos, y sin una `F` final.**
+        ///
+        /// Quita lo que no distingue un tipo de otro en la práctica —guiones (`MD-11F`), espacios,
+        /// puntos— y la `F` de carga, que **no es código ICAO**: `MD11F` y `MD11` son el mismo avión
+        /// para SimBrief y para la licitación. La `F` solo se quita **al final**: `A3F20` conserva la
+        /// suya y no colisiona con `A320`.
+        ///
+        /// No es una comparación por familia: `B77F` → `B77`, y `B77` no casa con `B77L` ni con
+        /// `B77W`. Si se quitara más de lo que dice el nombre, el aviso de la 1.0.4 se perdería.
+        /// Las mayúsculas son parte de la forma canónica, para poder comparar con `Ordinal`.
+        /// </summary>
+        private static string Canonical(string type)
+        {
+            var sb = new StringBuilder(type.Length);
+            foreach (char c in type)
+            {
+                if (char.IsLetterOrDigit(c)) sb.Append(char.ToUpperInvariant(c));
+            }
+            if (sb.Length > 1 && sb[sb.Length - 1] == 'F') sb.Length--;
+            return sb.ToString();
         }
 
         internal static bool IsKnown(string type)

@@ -89,6 +89,10 @@ namespace vmsOpenAcars.UI
         private readonly FlightManager _flightManager;
         private readonly Pilot _currentPilot;
         private readonly string _currentAirport;
+        // El log de ACARS, para que el rechazo del OFP deje rastro fuera de esta ventana. Llega
+        // desde `MainForm` y hasta la 1.0.8 no se guardaba: el diagnóstico del mismatch se lo
+        // quedaba el cuadro de previsualización, que el piloto no adjunta al reportar.
+        private readonly UIService _uiService;
 
         // Datos seleccionados
         private Flight _selectedFlight;
@@ -113,6 +117,7 @@ namespace vmsOpenAcars.UI
             _flightManager = flightManager;
             _currentPilot = currentPilot;
             _currentAirport = currentAirport;
+            _uiService = uiService;
             _bids = bids;
 
             InitializeComponents();
@@ -917,6 +922,20 @@ namespace vmsOpenAcars.UI
 
                     if (!originMatch || !destMatch || !aircraftMatch)
                     {
+                        // **Los dos lados del rechazo, al registro.** El 30/11/2026 el MD11F volvió
+                        // a caer con un «OFP MISMATCH» y el reporte no traía ni el tipo licitado ni
+                        // los cuatro códigos del plan, así que no se pudo saber si SimBrief publicó
+                        // `MD11` en todos ellos (la hipótesis) o algo distinto. El diálogo no cambia
+                        // —tocarlo obligaría a claves nuevas—; esto sí, y va al log de ACARS además
+                        // del cuadro de la ventana para que el próximo reporte venga con el dato.
+                        string diagnostico =
+                            $"⛔ OFP MISMATCH — licitación: {_selectedAircraft.Type ?? "(sin tipo)"} | OFP: " +
+                            $"icao_code={plan.AircraftIcao ?? "(null)"}, base_type={plan.AircraftBaseType ?? "(null)"}, " +
+                            $"list_type={plan.AircraftListType ?? "(null)"}, internal_id={plan.AircraftInternalId ?? "(null)"}, " +
+                            $"aircraft={plan.Aircraft ?? "(null)"}";
+                        AppendLog(diagnostico, Theme.Warning);
+                        _uiService?.AddLog(diagnostico, Theme.Warning);
+
                         string errorMsg = $"The fetched OFP does not match the selected flight/aircraft.\n\n" +
                             $"Expected: {_selectedFlight.Departure} → {_selectedFlight.Arrival} ({_selectedAircraft.Type})\n" +
                             $"Got: {plan.Origin} → {plan.Destination} ({plan.AircraftIcao})";

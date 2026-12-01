@@ -2519,9 +2519,68 @@ degradar solo cuando falte.
    equivocado: cae aquí. Un avión de otra familia (A320 contra B738) avisa en los dos niveles.
 
 **Dónde se aplica.** `MainViewModel.ValidateAircraftTypeAsync` (al pulsar START) y el advisory de
-`SetActivePlan` (al cargar el plan). **`FlightPlannerForm` no lo usa**: ahí la comparación es contra
-el **tipo del vuelo licitado** (`_selectedAircraft.Type`), no contra el simulador, y el plan tiene
-que ser exactamente el del avión asignado.
+`SetActivePlan` (al cargar el plan). **`FlightPlannerForm` compara contra el tipo del vuelo
+licitado**, no contra el simulador (`_selectedAircraft.Type`), y desde la 1.0.4 usa el mismo
+`MatchesAny` contra los cuatro identificadores del OFP: el plan tiene que ser el del avión asignado,
+pero SimBrief puede publicarlo con otro de sus nombres.
+
+### La notación del tipo: `MD11F` contra `MD11` (v1.0.9)
+
+**El caso, con el XML real del 30/11/2026.** La 1.0.4 arregló el B77F aceptando cualquiera de los
+cuatro identificadores del plan, pero con **igualdad exacta** (`Trim` + `OrdinalIgnoreCase`). El B77F
+se salvó porque SimBrief publica `base_type = B77F` además del `icao_code = B77L`. Un MD-11F carguero
+recién generado publica, literal:
+
+```
+icaocode    = MD11      base_type   = MD1F
+icao_code   = MD11      list_type   = MD1F      internal_id = MD1F
+name = MD-11F   reg = N116SB   max_passengers = 25   supports_tlr = 2
+```
+
+**La hipótesis de la que partió la 1.0.9 era falsa**: no es que el MD-11 publique `MD11` en los
+cuatro campos. `MD11` es el designador ICAO del tipo —en pasajeros **y** en carga—, y **`MD1F`**
+(un solo `1`) es el código **propio de SimBrief** para el subtipo de carga; no es un código ICAO.
+`MD11F` tampoco lo es: es la convención de la aerolínea o del addon. Con igualdad exacta, una
+licitación `MD11F` no casa con `MD11` ni con `MD1F`, y el OFP correcto se rechaza.
+
+**La generalización que explica los dos casos**: SimBrief publica el **designador ICAO del tipo** en
+`icao_code`/`icaocode`, y un **código propio de subtipo** en `base_type`/`list_type`/`internal_id`.
+Para el 777F el subtipo es `B77F`; para el MD-11F es `MD1F`. Que en un caso el subtipo coincida con
+la familia que licita la aerolínea y en el otro no es una casualidad del catálogo de SimBrief, no una
+regla: por eso `MatchesAny` compara contra los cinco y por eso el caso del MD-11F se resuelve por
+`icao_code`, no por `base_type`.
+
+**La regla** (`Helpers/AircraftTypeMatch.Canonical`, usada por `MatchesAny`): se compara `A == B`
+**o** `canonical(A) == canonical(B)`, donde la forma canónica es el designador **sin nada que no sea
+letra o dígito** —guiones, espacios, puntos— y **sin una `F` final** de carga. `MD11F`, `MD-11F` y
+`MD11` canonizan los tres a `MD11`, así que casan; `MD1F` canoniza a `MD1`, que **no** se equipara
+con `MD11` (igualarlas exigiría quitar dígitos, y eso sí sería un comodín peligroso). La `F`
+**solo** se quita al final: `A3F20` conserva la suya y no colisiona con `A320`.
+
+**La guarda que no se puede romper** es la del 777: `B77F` canoniza a `B77`, y `B77` **no** es
+`B77L` ni `B77W`, así que un **B77W** contra un OFP de **B77L/B77F** **sigue avisando** —el aviso que
+pidió el mantenedor en la 1.0.4—. Tampoco es un comodín de familia: `B772` contra `B77W`/`B77L`,
+`A20N` contra `A21N` y `B738` contra `B739` siguen en `false`. Los tests
+`B77W_ContraB77L_B77F_SigueAvisando`, `B772_ContraB77W_B77L_SigueAvisando` y
+`LaCanonicalizacionNoEsUnComodin` lo fijan. Sin dato (`null`, vacío, `????`) se sigue degradando a
+`false`: como `????` no tiene letras ni dígitos, su forma canónica sería la cadena vacía y dos
+desconocidos se darían por iguales, así que `MatchesAny` filtra con `IsKnown`.
+
+**El diagnóstico.** `FlightPlannerForm`, en el rechazo, escribe en el log de ACARS y en el cuadro de
+la ventana el tipo de la licitación y los cuatro códigos del OFP (más `aircraft`):
+
+```
+⛔ OFP MISMATCH — licitación: MD11F | OFP: icao_code=MD11, base_type=MD1F, list_type=MD1F, internal_id=MD1F, aircraft=MD11
+```
+
+El diálogo no cambia —tocarlo obligaría a claves nuevas en los dos `.json`—; lo que hacía falta es
+que el registro diga **los dos lados**, porque el reporte del 30/11/2026 no traía ninguno. El
+`UIService` ya se pasaba al formulario y hasta la 1.0.8 no se guardaba.
+
+**No reproducido por nosotros en vivo**: la cuenta de desarrollo (`pilotopobre`) tiene como último
+plan un BE58, así que el `.exe` no se probó contra ese OFP. El XML del MD-11F lo generó el mantenedor
+el 30/11/2026 y es el que fija el test con sus cinco valores literales; lo demás es la regla y la
+suite.
 
 ## X-Plane no publica el tipo: se lee del `.acf` del avión (v0.9.49)
 
