@@ -131,6 +131,34 @@ namespace vmsOpenAcars.Core.Flight
         private bool   _taOsdSent, _tlOsdSent;
         private bool   _originQnhChecked, _destQnhChecked;
         private bool   _departureQnhChecked, _takeoffLightsChecked;
+
+        /// <summary>
+        /// Cuántas infracciones de luces cobró la **falsa** entrada en `TakeoffRoll` (1.0.11). Si la
+        /// fase vuelve a `TaxiOut` sin que el avión despegue, se devuelven: el despegue nunca ocurrió
+        /// y el cobro era de un pico de velocidad en la calle de rodaje.
+        /// </summary>
+        private int    _takeoffLightsCharged;
+
+        /// <summary>`true` si hay algo cobrado de una entrada en `TakeoffRoll` pendiente de confirmar.</summary>
+        internal bool HasUnconfirmedTakeoffLights => _takeoffLightsChecked && _takeoffLightsCharged > 0;
+
+        /// <summary>
+        /// Devuelve las infracciones de la entrada en `TakeoffRoll` que resultó ser falsa (1.0.11) y
+        /// re-arma la comprobación, para que el despegue de verdad vuelva a evaluarse. Se llama cuando
+        /// la fase **revierte** a `TaxiOut`: el avión no despegó, solo rodó rápido por una calle.
+        /// </summary>
+        internal void RevokeTakeoffLights()
+        {
+            if (_takeoffLightsCharged > 0)
+            {
+                LightsViolationCount -= _takeoffLightsCharged;
+                if (LightsViolationCount < 0) LightsViolationCount = 0;
+                OnLog?.Invoke($"Luces de despegue devueltas: la fase revirtio a TAXI OUT ({_takeoffLightsCharged} infraccion(es) anulada(s))", Theme.MainText);
+            }
+
+            _takeoffLightsCharged = 0;
+            _takeoffLightsChecked = false;
+        }
         // Gracia del check de luces de `TaxiOut` (v0.9.40): al entrar en la fase **no** se evalúa,
         // se arma y se decide `TaxiOutLightsGraceSec` después desde el ciclo de telemetría. Si la
         // fase no se sostiene (era un falso `TaxiOut` y volvió a `Pushback`, o ya pasó a otra cosa)
@@ -264,15 +292,25 @@ namespace vmsOpenAcars.Core.Flight
                 case FlightPhase.TakeoffRoll:
                     if (_takeoffLightsChecked) break;
                     _takeoffLightsChecked = true;
+
+                    // Lo que se cobra aquí se **recuerda** para poder devolverlo (1.0.11). El caso real:
+                    // PIREP del 777F en SKBO del 03/12/2026, rodando por la calle K. La máquina de
+                    // fases declaró `TakeoffRoll` a 19 ft AGL y 32 kt, cobró landing y strobe **−10**,
+                    // y **ocho segundos después volvió a `TaxiOut`** al ver que seguía rodando. La fase
+                    // se corrigió; el dinero no. Su vuelo era un despegue por la 14R **cuatro minutos
+                    // más tarde**, con las landing lights ya encendidas desde las 01:27:59.
+                    _takeoffLightsCharged = 0;
                     if (!strobeOn)
                     {
                         LightsViolationCount++;
+                        _takeoffLightsCharged++;
                         OnLog?.Invoke(_("Log_PenaltyStrobe"), Theme.Warning);
                         OnOsdMessage?.Invoke("PENALTY  STROBE  −5 PTS", OsdSeverity.Warning);
                     }
                     if (!landingOn)
                     {
                         LightsViolationCount++;
+                        _takeoffLightsCharged++;
                         OnLog?.Invoke(_("Log_PenaltyLanding"), Theme.Warning);
                         OnOsdMessage?.Invoke("PENALTY  LANDING LT  −5 PTS", OsdSeverity.Warning);
                     }

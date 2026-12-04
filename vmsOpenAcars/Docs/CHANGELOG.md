@@ -3,6 +3,28 @@
 ---
 
 
+## [1.0.11] — 03/12/2026
+
+**Un despegue que no ocurrió cobraba luces, y la corrección de la fase no devolvía el dinero.** Lo
+reportó un piloto con un **777F** en SKBO: rodando por la calle **K**, el cliente declaró `TAKEOFF ROLL`
+a **19 ft AGL** y **32 kt** —la elevación del campo—, cobró **−5 landing** y **−5 strobe**, y **ocho
+segundos después volvió a `TAXI OUT`** al ver que seguía rodando. Su despegue de verdad fue por la
+**14R cuatro minutos más tarde**, con las landing lights encendidas desde las 01:27:59.
+
+- **`ApproachValidator` recuerda lo que cobró** en la entrada de `TakeoffRoll` (`_takeoffLightsCharged`)
+  y lo **devuelve** con `RevokeTakeoffLights()` cuando la fase **revierte** a `TaxiOut`: el avión no
+  despegó, solo rodó rápido por una calle. La comprobación **se re-arma**, así que el despegue real
+  vuelve a evaluarse. El registro lo dice: «Luces de despegue devueltas…».
+- **Lo que no se toca**: los strobes del caso siguen siendo legítimos —se encendieron a 1.995 ft AGL,
+  después de entrar en pista—, así que de los −10 se anulan 5 y el vuelo pasa de 70 a 75.
+- **Pendiente y decidido con el mantenedor**: exigir «en la pista y no en backtrack» antes de cobrar,
+  usando `confirmedOnRunway` e `IsBacktrack`, que ya existen en `TelemetryCoordinator`. **No** se usa
+  la velocidad: un backtrack por una pista larga puede ir a 50 kt **en dirección contraria** y sería
+  otro falso despegue. Necesita el patrón de aplazamiento que ya tiene `TaxiOut`
+  (`TickDeferredTaxiOutLights`), no un `if` en la entrada de fase.
+- Sin cambios en la suite: **1 362** (1 361 + la que se omite).
+
+---
 ## [1.0.10] — 01/12/2026
 
 **El N2 se leía en un offset que no es N2, y un trimotor lo destapó.** El criterio `Engine

@@ -680,6 +680,13 @@ namespace vmsOpenAcars.Core.Flight
         {
             _approachValidator.CheckPhaseEntryLights(newPhase, _isNavOn, _isTaxiLightOn, _isStrobeOn, _isLandingLightOn);
 
+            // 1.0.11: si la fase vuelve a TAXI OUT habiendo cobrado luces de un `TakeoffRoll`, ese
+            // despegue no existio: el avion solo rodo rapido por una calle. Se devuelve lo cobrado y
+            // se re-arma la comprobacion para el despegue de verdad. Caso real: el 777F de SKBO del
+            // 03/12/2026, con +-10 pts falsos por rodar a 32 kt por la K.
+            if (newPhase == FlightPhase.TaxiOut)
+                _approachValidator.RevokeTakeoffLights();
+
             if (newPhase == FlightPhase.TakeoffRoll)
             {
                 _apEngagedCounter  = 0;
