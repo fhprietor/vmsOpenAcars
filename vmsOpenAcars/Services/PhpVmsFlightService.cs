@@ -205,12 +205,19 @@ namespace vmsOpenAcars.Services
         /// </summary>
         /// <returns>Tuple con éxito y mensaje descriptivo.</returns>
         public async Task<(bool success, string message)> AssignFlightToPilot(
-            string flightId, string pilotId)
+            string flightId, string pilotId, int aircraftId)
         {
+            // **`aircraft_id` es obligatorio desde el 04/12/2026** (aviso de phpVMS): el servidor
+            // responde 400 `aircraft-required` si falta. Antes el cliente reservaba sin avion y el
+            // servidor creaba una "reserva fantasma": vuelo asignado pero sin aeronave, y por eso
+            // una reserva sobre un avion NO-GO (HK6247, TEST-NOGO #5) se creaba igualmente.
+            // Un 400 anunciado no se pide: si no hay avion, no se sale a la red.
+            if (aircraftId <= 0)
+                return (false, "Elige un avion antes de reservar el vuelo.");
             try
             {
                 var (success, body) = await _apiService.PostJsonAsync(
-                    "api/user/bids", new { flight_id = flightId, user_id = pilotId });
+                    "api/user/bids", new { flight_id = flightId, user_id = pilotId, aircraft_id = aircraftId });
 
                 if (success)
                     return (true, "Flight assigned successfully");

@@ -97,6 +97,14 @@ namespace vmsOpenAcars.UI
         // Datos seleccionados
         private Flight _selectedFlight;
         private Aircraft _selectedAircraft;
+
+        /// <summary>
+        /// Estado de aeronavegabilidad por aeronave (`id` → estado), de `GET /api/techlog/aircraft/{id}`.
+        /// Se pinta **en la propia fila** de la lista con el evento `Format`, así que no hay control
+        /// nuevo ni cambio de disposición. La consulta va al **seleccionar** un avión, que es cuando
+        /// el piloto ya sabe cuál va a volar (§3 del contrato: «consultad al cargar el avión»).
+        /// </summary>
+        private readonly Dictionary<string, TechLogStatus> _techLog = new Dictionary<string, TechLogStatus>();
         private SimbriefPlan _loadedPlan;
         private List<Flight> _bids;
 
@@ -189,6 +197,7 @@ namespace vmsOpenAcars.UI
                 Font = Theme.MainFont
             };
             lstAircraft.SelectedIndexChanged += LstAircraft_SelectedIndexChanged;
+            lstAircraft.Format += LstAircraft_Format;
 
             // Botón Planificar en SimBrief
             btnPlanWithSimbrief = new McduKeyButton
@@ -674,7 +683,57 @@ namespace vmsOpenAcars.UI
             {
                 _selectedAircraft = aircraft;
                 btnPlanWithSimbrief.Enabled = _selectedFlight != null;
+                UpdateTechLogAsync(aircraft);
             }
+        }
+
+        /// <summary>
+        /// Pinta el estado junto a la matrícula: `HK6247 (A21N)   🔴 NO DESPACHABLE`. Va en el evento
+        /// `Format`, que se dispara en cada repintado de la lista, así que no hay control nuevo ni
+        /// cambio de disposición: basta con refrescar cuando llega la respuesta.
+        /// </summary>
+        private void LstAircraft_Format(object sender, ListControlConvertEventArgs e)
+        {
+            var aircraft = e.ListItem as Aircraft;
+            if (aircraft == null) return;
+
+            TechLogStatus status;
+            if (!_techLog.TryGetValue(aircraft.Id ?? string.Empty, out status) || !status.IsUsable) return;
+
+            if (status.Badge == TechLogBadge.Red)
+                e.Value = e.Value + "   🔴 NO DESPACHABLE";
+            else if (status.Badge == TechLogBadge.Amber)
+                e.Value = e.Value + "   🟡 CON AVISOS";
+        }
+
+        /// <summary>
+        /// Consulta el estado al **elegir avión**, que es cuando el piloto ya decidió cuál va a volar
+        /// (§3 del contrato). Si el interruptor está apagado o el endpoint no responde, no se pinta
+        /// nada y el planificador funciona igual: esto es un extra, nunca un bloqueo (§6).
+        /// </summary>
+        private async void UpdateTechLogAsync(Aircraft aircraft)
+        {
+            if (!AppConfig.TechLogEnabled || aircraft == null || string.IsNullOrEmpty(aircraft.Id)) return;
+            if (_techLog.ContainsKey(aircraft.Id)) return;
+
+            TechLogStatus status = await TechLogService.GetAsync(
+                AppConfig.VmsApiUrl, AppConfig.VmsApiKey, int.Parse(aircraft.Id)).ConfigureAwait(true);
+
+            if (!status.IsUsable) return;
+
+            _techLog[aircraft.Id] = status;
+            lstAircraft.Refresh();
+
+            // Un avión **no despachable** no carga OFP: el piloto entró a mano en SimBrief y el botón
+            // dejaba traer el plan igualmente (reportado el 04/12/2026 con HK6247). El servidor tiene
+            // la última palabra, pero el cliente no debe facilitar el paso que él va a rechazar.
+            btnFetchOFP.Enabled = status.Badge != TechLogBadge.Red;
+
+            // El motivo completo, en la línea de estado: es lo que el piloto necesita para decidir.
+            if (status.Badge == TechLogBadge.Red)
+                lblStatus.Text = "🔴 " + aircraft.Registration + ": NO DESPACHABLE — " + status.Summary;
+            else if (status.Badge == TechLogBadge.Amber)
+                lblStatus.Text = "🟡 " + aircraft.Registration + ": " + status.Summary;
         }
 
         private async void BtnPlanWithSimbrief_Click(object sender, EventArgs e)
@@ -699,7 +758,17 @@ namespace vmsOpenAcars.UI
                     lblStatus.Text = "Assigning flight...";
                     AppendLog($"📋 Creating new bid for flight {_selectedFlight.Airline}{_selectedFlight.FlightNumber}");
 
-                    var (assigned, message) = await _flightService.AssignFlightToPilot(_selectedFlight.Id, _currentPilot.Id.ToString());
+                    // El avión va en la reserva (04/12/2026): sin él phpVMS devuelve 400 aircraft-required y,
+            // antes de exigirlo, creaba reservas sin aeronave. Si no hay avión elegido, no se reserva.
+            if (_selectedAircraft == null || string.IsNullOrEmpty(_selectedAircraft.Id))
+            {
+                EcamDialog.Show(this, "Elige un avión antes de reservar el vuelo.",
+                    "RESERVA", EcamDialogButtons.OK);
+                return;
+            }
+
+            var (assigned, message) = await _flightService.AssignFlightToPilot(
+                _selectedFlight.Id, _currentPilot.Id.ToString(), int.Parse(_selectedAircraft.Id));
 
                     if (assigned)
                     {

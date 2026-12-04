@@ -249,6 +249,7 @@
     <Compile Include="EngineStartMonitorTests.cs" />
     <Compile Include="SimLinkFailureTests.cs" />
     <Compile Include="GroundBeaconPolicyTests.cs" />
+    <Compile Include="TechLogContractTests.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
   </ItemGroup>
   <ItemGroup>

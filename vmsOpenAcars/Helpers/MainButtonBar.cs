@@ -92,7 +92,7 @@ namespace vmsOpenAcars.Helpers
         /// lo comprueba contra el formulario real y no contra esta constante. Son 14 px más de lo que pide
         /// la barra (866), para no dejarla clavada.
         /// </summary>
-        internal const int MinWindowWidth = 910;
+        internal const int MinWindowWidth = 1024;
 
         private static readonly MainButtonSpec[] _specs =
         {
@@ -103,6 +103,10 @@ namespace vmsOpenAcars.Helpers
             new MainButtonSpec("MAP",      "BtnMap",       McduLegend.Neutral),
             new MainButtonSpec("WEATHER",  "BtnWeather",   McduLegend.Neutral),
             new MainButtonSpec("DISPATCH", "BtnSimbrief",  McduLegend.Confirm),
+            // 9.ª tecla (1.0.12): abre el formulario de TechLog para reportar un defecto. La barra
+            // reparte el ancho (`ButtonWidthFor`), así que la tecla entra sin tocar la disposición;
+            // lo único que sube es el ancho mínimo de la ventana (ver `MinWindowWidth`).
+            new MainButtonSpec("TECLOG",   "BtnTechLog",   McduLegend.Info),
             new MainButtonSpec("LOGBOOK",  "BtnLogbook",   McduLegend.Steel),
             new MainButtonSpec("START",    "BtnStartStop", McduLegend.Warning),
             new MainButtonSpec("CANCEL",   "BtnCancel",    McduLegend.Danger),

@@ -3,6 +3,46 @@
 ---
 
 
+## [1.0.12] — 04/12/2026
+
+**TechLog v1: el cliente ya sabe si el avión es despachable, y el piloto puede reportar un defecto.**
+Integración con el módulo de aeronavegabilidad de VHOLAR (`/api/techlog`, contrato v1), verificada
+**contra el servicio real** antes de escribir código.
+
+- **`Helpers/TechLogContract`** (puro, con los **cuerpos literales** del servicio como tests): estado
+  verde/ámbar/rojo/sin datos, el `blockers[0].message` como motivo, el aviso de override y el mapeo de
+  `401/400/403/404/429` **sin reintentos ciegos** (§5).
+- **`Services/TechLogService`**: `GetAsync` con **caché de 60 s**, base de la aerolínea concatenada como
+  `{base}api/techlog/…` —no `//api`—, la **clave resuelta** (`AppConfig.VmsApiKey`, la del login) y
+  **nunca lanza** (§6). `ReportAsync` con validación previa y sin reenvío a ciegas.
+- **Badge en el planificador**, junto a la matrícula: `HK6247 (A21N)  🔴 NO DESPACHABLE`, con el motivo
+  completo en la línea de estado. Va en el evento `Format` de la lista, sin control nuevo ni cambio de
+  disposición, y se consulta **al elegir avión** (§3).
+- **`UI/Forms/TechLogReportForm`**: ATA (vacío → `"00"`), descripción con contador, **NO-GO con
+  confirmación aparte** porque abre entrada inmediata y bloquea el despacho, y aviso de no reenviar si
+  se pierde la respuesta.
+- **`techlog_enabled` encendido por defecto** y **ausente = encendido**: el `.config` instalado no
+  necesita tocarse.
+- **Tecla `TECLOG` en la barra** (9.ª), con su clave `BtnTechLog` en los dos JSON (**584** claves,
+  simétricos) y el **ancho mínimo de ventana de 910 a 1024**: la barra pide **1010** con nueve teclas y
+  `MainButtonBarTests` lo comprueba contra el `MinimumSize` del formulario real. El `switch (spec.Name)`
+  de `MainForm` no la tenía, así que el primer intento dejó una tecla que no hacía nada.
+- **El OFP no se carga con un avión NO-GO**: `btnFetchOFP` queda deshabilitado cuando el badge es rojo.
+  Lo reportó el mantenedor con HK6247: entró en SimBrief a mano, pulsó «Obtener OFP» y el plan se cargó
+  igualmente, que es facilitar el paso que el servidor va a rechazar.
+- **`bid` con `aircraft_id`**: `AssignFlightToPilot` enviaba `{flight_id, user_id}` y el servidor
+  creaba una «reserva fantasma» sin aeronave —por eso una reserva sobre un avión **NO-GO** (HK6247,
+  entrada **#5 TEST-NOGO**) se creó igualmente—. Ahora manda **el avión elegido** y no sale a la red
+  sin él: phpVMS lo exige desde el 04/12/2026 (`400 aircraft-required`).
+- **Verificado en vivo**: `GET` sano (N676VH, id 94, **200**) y con NO-GO (HK6247, id 4, **200** con
+  `blockers` y `open_entries`); ajeno **403**; sin clave **401**; inexistente **404**; `POST` inválido
+  **400** sin crear nada; `POST` válido **201** con `entry_id: null`.
+- **Lo que el contrato no dice**: el `type` del techlog **no identifica el avión** (N676VH es `B77F` y
+  su PIREP dice `B77L`, el caso de la 1.0.4) — se compara por `id`—; y `health_pct: 50` con 0 horas no
+  es rojo.
+- Suite: **1 369** (1 368 + la que se omite), 7 nuevos de contrato.
+
+---
 ## [1.0.11] — 03/12/2026
 
 **Un despegue que no ocurrió cobraba luces, y la corrección de la fase no devolvía el dinero.** Lo

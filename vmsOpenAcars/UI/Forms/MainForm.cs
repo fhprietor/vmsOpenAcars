@@ -71,6 +71,7 @@ namespace vmsOpenAcars.UI.Forms
         public Label lblCurrentAirport;
         public Label lblSimName;
         private McduKeyButton btnLogin;
+        private McduKeyButton btnTechLog;
         private McduKeyButton btnOfp;
         private McduKeyButton btnMap;
         private MapForm _mapForm;
@@ -1594,6 +1595,12 @@ namespace vmsOpenAcars.UI.Forms
                         btnLogbook = btn;
                         btn.Click += BtnLogbook_Click;
                         break;
+                    case "TECLOG":
+                        // 1.0.12: reportar un defecto. Sin plan no hay avion, asi que el manejador
+                        // avisa en vez de abrir un formulario sin destinatario.
+                        btnTechLog = btn;
+                        btn.Click += BtnTechLog_Click;
+                        break;
                     case "START":
                         btnStartStop = btn;
                         btn.Click += BtnStartStop_Click;
@@ -2104,6 +2111,30 @@ namespace vmsOpenAcars.UI.Forms
 
         #region Eventos de Botones
 
+        /// <summary>
+        /// **Reportar un defecto** (TechLog v1, §4). El avión sale del plan activo: es el mismo `id`
+        /// que viaja en el PIREP y el único que el servidor reconoce como destino del reporte.
+        /// Sin plan no se abre el formulario, porque no hay aeronave a la que asociarlo.
+        /// </summary>
+        private void BtnTechLog_Click(object sender, EventArgs e)
+        {
+            SimbriefPlan plan = _viewModel?.ActivePlan;
+            if (plan == null || plan.AircraftId <= 0)
+            {
+                ShowNotification("Carga un plan primero: el reporte va asociado a una aeronave.", ToolTipIcon.Warning);
+                return;
+            }
+
+            using (var form = new TechLogReportForm(
+                AppConfig.VmsApiUrl, AppConfig.VmsApiKey, plan.AircraftId, plan.AircraftIcao))
+            {
+                if (form.ShowDialog(this) == DialogResult.OK)
+                    ShowNotification(form.WasNoGo
+                        ? "NO-GO registrado: el avion queda bloqueado hasta que mantenimiento lo revise."
+                        : "Reporte de defecto enviado. Queda pendiente de mantenimiento.",
+                        form.WasNoGo ? ToolTipIcon.Warning : ToolTipIcon.Info);
+            }
+        }
         private async void BtnLogin_Click(object sender, EventArgs e)
         {
             btnLogin.Enabled = false;

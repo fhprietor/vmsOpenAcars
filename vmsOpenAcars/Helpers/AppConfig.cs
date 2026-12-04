@@ -7,6 +7,22 @@ namespace vmsOpenAcars.Helpers
     public static class AppConfig
     {
         // Polling
+        /// <summary>
+        /// **TechLog** (VHOLAR, 04/12/2026): consulta si la aeronave es despachable. **Encendido por
+        /// defecto** —decision del mantenedor— y **ausente = encendido**: el `.config` ya instalado no
+        /// trae la clave, y una consulta fallida solo cuesta un aviso en el registro, nunca el vuelo.
+        /// `techlog_enabled = false` lo apaga por aerolinea.
+        /// </summary>
+        internal static bool TechLogEnabled
+        {
+            get
+            {
+                string raw = ConfigurationManager.AppSettings["techlog_enabled"];
+                if (string.IsNullOrWhiteSpace(raw)) return true;
+                return !string.Equals(raw.Trim(), "false", System.StringComparison.OrdinalIgnoreCase)
+                    && !string.Equals(raw.Trim(), "0", System.StringComparison.Ordinal);
+            }
+        }
         public static int PollingIntervalMs => GetInt("polling_interval_ms", 50);
 
         // Position update intervals by phase (seconds)
