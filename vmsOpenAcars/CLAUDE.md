@@ -93,6 +93,13 @@ sesión o de máquina**. Lo que no está en un archivo, no existe.
 - **No commitear por iniciativa propia**: el mantenedor pide el commit.
 - No commitear artefactos generados (PDF/HTML/PNG) ni `App.config`.
 
+**Respuestas a phpVMS / VHOLAR (`RESPUESTAS-INDICE.md`)**
+- **Cada respuesta es un documento NUEVO y autocontenido**, no una actualización del anterior:
+  `RESPUESTA-VMSOPENACARS-NN-TEMA.md`, con `NN` consecutivo **global** de dos dígitos.
+- **Un documento enviado no se toca nunca.** Si algo cambia, sale el siguiente número y el anterior queda
+  como histórico. Los `01` y `02` se escribieron antes de la regla y conservan su nombre.
+- **Cada uno repite el estado vigente completo**, para que el destinatario no tenga que releer nada.
+- El índice (`Docs/RESPUESTAS-INDICE.md`) se actualiza **en el mismo cambio** que el documento.
 **Versionado**
 - Publicar una versión toca **tres** atributos de `Properties/AssemblyInfo.cs`, no dos:
   `AssemblyVersion`, `AssemblyFileVersion` y **`AssemblyInformationalVersion`**. `AppInfo.Version`

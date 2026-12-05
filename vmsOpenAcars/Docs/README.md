@@ -28,6 +28,8 @@ silencio y llegaron a publicarse versiones con 5 releases de retraso.
 | `ADMIN-PARAMETROS-PANTALLAS.md` | **VHOLAR / panel** | Las seis pantallas de administración, el catálogo de campos con unidad y rango, lo que hay que impedir y el simulador de nota |
 | `CONTRATO-PARAMETROS-ACARS.md` | **VHOLAR / dev** | Contrato del endpoint `/api/acars/parameters`: forma del JSON, validación en cliente, caché y degradación. Borrador |
 | `PARAMETROS-ADMINISTRABLES.md` | **Diseño** | Inventario de los parámetros del cliente candidatos a administrarse desde el servidor, por grupos y con su riesgo. Sin código |
+| `RESPUESTAS-INDICE.md` | **VHOLAR / dev** | Índice y convención de la serie de respuestas: numeradas, autocontenidas y sin tocar las enviadas |
+| `RESPUESTA-VMSOPENACARS-03-PARAMETROS-V1.md` | **VHOLAR / dev** | **03** — Parámetros del ACARS v1: estado vigente completo (vigente) |
 | `RESPUESTA-A-VHOLAR-PARAMETROS.md` | **VHOLAR / dev** | Respuesta numerada al servidor: las seis decisiones, los valores propuestos y las preguntas abiertas. El API estaba caído, así que sin verificar |
 | `RESPUESTA-A-VHOLAR-TECHLOG.md` | **VHOLAR / dev** | Respuesta al contrato de TechLog v1: lo implementado, la verificación contra el servicio real, cuatro hallazgos del cable y dos preguntas |
 | `GUIA-PILOTOS-NO-GO-Y-TECLOG.md` | **Pilotos** | Avión no despachable (badge, motivo, OFP bloqueado) y cómo reportar un defecto con `TECLOG`, incluido el NO-GO |
