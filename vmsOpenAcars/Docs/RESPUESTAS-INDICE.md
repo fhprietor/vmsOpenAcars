@@ -21,6 +21,8 @@ anterior queda como histórico.
 | 22 | `RESPUESTA-A-VHOLAR-PARAMETROS.md` | 05/12/2026 | Parámetros del ACARS: verificación del endpoint y diff contra el cliente | Enviado |
 | 23 | `RESPUESTA-VMSOPENACARS-23-PARAMETROS-V1.md` | 05/12/2026 | Parámetros del ACARS v1 — estado vigente completo | **Vigente** |
 
+La **23** queda como histórico: la **24** repite el estado completo con la revision `2026-12-05.2` verificada.
+
 **Nota de la numeración**: las respuestas **21** y **22** se escribieron antes de fijar la regla del
 nombre y conservan el suyo, porque ya salieron. El **23** es el primero con el formato nuevo y
 **sustituye a los anteriores como referencia viva** de lo acordado sobre parámetros.
