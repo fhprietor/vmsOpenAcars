@@ -349,7 +349,7 @@ El score parte de **100 puntos** y aplica deducciones según **17 criterios**. A
 
 | Criterio | Máx. deducción | Regla |
 |---|---|---|
-| **Landing Rate** | −40 pts | ≤ 150 fpm → 0 · ≤ 250 → −5 · ≤ 350 → −15 · ≤ 450 → −25 · ≤ 650 → −35 · > 650 → −40 |
+| **Landing Rate** | −40 pts | **0 a −300 fpm → 0** (normal o firme) · ≤ 400 → −5 · ≤ 500 → −15 · ≤ 650 → −25 · > 650 → −40. **Una tasa ≥ 0 puntúa 0**: no es un descenso, es un artefacto de pendiente (SKFL, SKSM) |
 | **G-Force** | −15 pts | ≤ 1.5 g → 0 · ≤ 1.7 g → −7 · > 1.7 g → −15 |
 | **Bank Angle** | −10 pts | ≤ 2° → 0 · ≤ 5° → −5 · > 5° → −10 |
 | **Pitch Angle** | −10 pts | 1°–7° nose-up → 0 (ideal) · < −2° → −10 · −2° a 1° → −5 · > 8° → −5 |
@@ -470,7 +470,7 @@ La tasa de descenso (fpm) en el touchdown determina también una calificación c
 | **Aproximación estabilizada** | A 1 000 ft AGL: velocidad en rango Vapp, VS entre −100 y −1 000 fpm, bank < 7°, tren extendido, flaps ≥ 50 % |
 | **QNH llegada** | Sintoniza el QNH del aeropuerto de destino (recibirás el ATIS durante el descenso) antes de llegar a 1 000 ft AGL |
 | **Touchdown** | Aterriza en la zona de touchdown (primeros 1 500 ft de pista), alineado con el eje (< 10 ft de desviación) |
-| **Tasa de descenso** | Apunta a ≤ 150 fpm para eliminar la deducción por Landing Rate |
+| **Tasa de descenso** | Hasta −300 fpm no hay deducción; no hace falta perseguir el «butter» |
 | **Calentamiento de motores** | Si arrancas motores durante el rodaje, espera al menos 2 min (OAT ≥ 5 °C) o 5 min (OAT < 5 °C) en ralentí antes de aplicar potencia de despegue. De lo contrario, no obtendrás la bonificación por single engine taxi. |
 | **Cool-down post-aterrizaje** | Si usaste reversas, mantén los motores encendidos ≥ 3 min antes de apagarlos en puerta (solo jets). El panel de motores muestra el tiempo de cool-down restante. |
 

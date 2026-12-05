@@ -118,7 +118,7 @@ sesión o de máquina**. Lo que no está en un archivo, no existe.
 
 | Criterio | Máx | Umbrales / condición |
 |---|---|---|
-| Landing Rate | 40 | ≤150=0, ≤250=5, ≤350=15, ≤450=25, ≤650=35, >650=40 |
+| Landing Rate | 40 | **≤300=0** (normal/firme), ≤400=5, ≤500=15, ≤650=25, >650=40. **Una tasa ≥ 0 puntúa 0** (artefacto de pendiente/medición). Tabla y rótulo en `Helpers/LandingRateBands` (v1.0.15): antes estaban duplicados — la misma trampa que G-Force en v0.9.74 |
 | G-Force | 15 | ≤1.5g=0, ≤1.7g=7, >1.7g=15 (omitido si dato=0). **Es el G medido** (`0x11BA`, ventana de 1 s del contacto, `Helpers/TouchdownGForceWindow`): desde v0.9.70 no se deduce del descenso. **El rótulo y los puntos salen de la misma tabla** (`Helpers/GForceBands`, v0.9.74): antes el registro decía «Normal» por `< 1,8` mientras el scoring cobraba 15 por `> 1,7` |
 | Bank Angle | 10 | ≤2°=0, ≤5°=5, >5°=10 |
 | Pitch Angle | 10 | 1°–7°=0; <−2°=10; −2°–1°=5; >8°=5 |
