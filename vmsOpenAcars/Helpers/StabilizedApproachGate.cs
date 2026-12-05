@@ -55,21 +55,30 @@ namespace vmsOpenAcars.Helpers
         /// </summary>
         internal static double GateAglFt(AircraftClass aircraftClass)
         {
+            // **A partir del 05/12/2026 el servidor manda estas dos cifras** (`stabilized`:
+            // `gate_agl_jet_ft` y `gate_agl_light_ft`). Si no hay documento, los valores de compilación de
+            // arriba, que son los que la aerolínea tenía antes de este cambio.
+            AcarsParamsPolicy.Stabilized fromServer = ScoringParameters.Stabilized();
+
             switch (aircraftClass)
             {
                 case AircraftClass.Piston:
                 case AircraftClass.Turboprop:
                 case AircraftClass.Helicopter:
-                    return LightAircraftGateAglFt;
+                    return fromServer.GateAglLightFt;
                 default:
                     // Jet y Unknown: el criterio de siempre.
-                    return AirlinerGateAglFt;
+                    return fromServer.GateAglJetFt;
             }
         }
 
         /// <summary>
         /// Alabeo máximo admitido en la compuerta. Jet 15° (más estricto que el máximo real de 30°,
         /// como hasta ahora), turbohélice 20°, pistón y helicóptero 30° (el máximo del criterio real).
+        ///
+        /// El servidor publica **un** `bank_max_deg` (7° para el gate), no uno por clase: por eso **no**
+        /// sustituye este reparto. Mezclar un número único con un reparto por clase cambiaría la
+        /// puntuación de los ligeros sin que nadie lo hubiera pedido.
         /// </summary>
         internal static double MaxBankDeg(AircraftClass aircraftClass)
         {

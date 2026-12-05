@@ -718,6 +718,56 @@ namespace vmsOpenAcars.ViewModels
 
         public async Task TriggerMetarFetchAsync() => await _metarService.FetchNowAsync();
 
+        /// <summary>
+        /// **Pide los parámetros al servidor y los activa.** Es el interruptor de todo el enganche: hasta
+        /// que esto no corre, `ScoringParameters.Active` es `null` y el cliente se comporta como antes.
+        ///
+        /// Regla dura del contrato (§4): si el conjunto se rechaza, se usan los valores de compilación **y
+        /// se dice en el registro**. Nunca se aplica medio conjunto sin decirlo. Y la `revision` viaja al
+        /// PIREP, para poder explicar una nota días después.
+        /// </summary>
+        internal async Task LoadParametersAsync()
+        {
+            if (!AppConfig.AcarsParametersEnabled) return;
+
+            AcarsParameters parameters = await AcarsParametersService.GetAsync(
+                AppConfig.VmsApiUrl, AppConfig.VmsApiKey).ConfigureAwait(true);
+
+            if (parameters == null)
+            {
+                // Sin documento no hay nada que aplicar: se mantiene lo de compilación y, si el servicio
+                // dejó un motivo, se anota una vez.
+                string motivo = AcarsParametersService.LastNote;
+                if (!string.IsNullOrEmpty(motivo))
+                    OnLog?.Invoke("ℹ️ " + motivo, Theme.SecondaryText);
+                return;
+            }
+
+            var errors = new List<string>();
+            if (!parameters.Validate(out errors))
+            {
+                ScoringParameters.Clear();
+                OnLog?.Invoke($"⚠️ parámetros: rechazados ({parameters.Revision ?? "sin revisión"}) — " +
+                              string.Join("; ", errors) + " · se usan los de compilación", Theme.Warning);
+                return;
+            }
+
+            ScoringParameters.Set(parameters, null);
+
+            foreach (string note in parameters.Notes)
+                OnLog?.Invoke("ℹ️ parámetros: " + note, Theme.SecondaryText);
+
+            OnLog?.Invoke($"✅ parámetros del ACARS {parameters.Revision} " +
+                          $"({parameters.Criteria.Count} criterios" +
+                          (parameters.Notes.Count > 0 ? ", con avisos" : "") + ")", Theme.Success);
+
+            // La revisión se guarda para el PIREP: es lo que permite explicar la nota después.
+            LastParametersRevision = parameters.Revision;
+        }
+
+        /// <summary>Revisión aplicada en el último vuelo. Va al `notes` del PIREP.</summary>
+        internal string LastParametersRevision { get; private set; }
+
         public SimbriefPlan ActivePlan => _flightManager?.ActivePlan;
 
         public void UpdateProcedureOverrides(
@@ -735,6 +785,13 @@ namespace vmsOpenAcars.ViewModels
         {
             if (plan == null) return;
             _flightManager.SetActivePlan(plan);
+
+            // **Antes de prefilar es cuando toca preguntar los parámetros** (`CONTRATO-PARAMETROS-ACARS`
+            // §3): cambiar la política a mitad de un vuelo produciría notas incoherentes. Si el documento
+            // se rechaza, el scoring sigue con sus valores de compilación y se dice en el registro.
+            FireAndForget.Run(LoadParametersAsync,
+                ex => OnLog?.Invoke("⚠️ Parámetros del ACARS: " + ex.Message, Theme.Warning),
+                "carga de parámetros");
 
             // El plan cambió: los cruces del anterior no valen. Se vacían aquí y se recalculan en
             // `TriggerAirspaceLoadAsync`, que es lo que tarda (aire + polígonos).

@@ -598,13 +598,17 @@ namespace vmsOpenAcars.Core.Flight
             // en el PIREP `YxzZxO92Qnbxlqla` un −1.007 fpm —7 sobre el nominal— costó 5 puntos, y
             // eso es resolución de la tasa vertical, no una maniobra inestable. El mensaje publica
             // el umbral efectivo para que el registro sea transparente. −1.200 sigue contando.
-            if (ExcessiveDescentTolerance.IsExcessive(ctx.VS))
+            //
+            // **El nominal y el mínimo vienen del servidor** desde el 05/12/2026 (`stabilized`:
+            // `sink_max_fpm` / `sink_min_fpm`); sin documento, los de siempre.
+            AcarsParamsPolicy.Stabilized gate = ScoringParameters.Stabilized();
+            if (ExcessiveDescentTolerance.IsExcessive(ctx.VS, gate.SinkMaxFpm))
             {
                 deductions += 5;
                 OnLog?.Invoke(_("Log_ApproachGateVs", ctx.VS,
-                    ExcessiveDescentTolerance.EffectiveThresholdFpm), Theme.Warning);
+                    ExcessiveDescentTolerance.EffectiveThresholdFor(gate.SinkMaxFpm)), Theme.Warning);
             }
-            else if (ctx.VS > -100)
+            else if (ctx.VS > -gate.SinkMinFpm)
             {
                 deductions += 5;
                 OnLog?.Invoke(_("Log_ApproachGateVsLow", ctx.VS), Theme.Warning);
@@ -621,14 +625,16 @@ namespace vmsOpenAcars.Core.Flight
             }
 
             // 5. Pitch angle
-            if (ctx.Pitch < -2.5 || ctx.Pitch > 10.0)
+            // El documento publica `pitch_min_deg` / `pitch_max_deg` (-2 / 8) para la **compuerta**, que
+            // es una ventana más estrecha que el criterio de toque. Se aplican tal cual.
+            if (ctx.Pitch < gate.PitchMinDeg - 0.5 || ctx.Pitch > gate.PitchMaxDeg + 2.0)
             {
                 deductions += 3;
                 OnLog?.Invoke(_("Log_ApproachGatePitch", ctx.Pitch.ToString("F1")), Theme.Warning);
             }
 
             // 6. Gear
-            if (!ctx.GearDown)
+            if (gate.GearRequired && !ctx.GearDown)
             {
                 deductions += 5;
                 OnLog?.Invoke(_("Log_ApproachGateGear"), Theme.Warning);
@@ -636,7 +642,9 @@ namespace vmsOpenAcars.Core.Flight
 
             // 7. Flaps — el 50 % es el histórico y **no se mueve**; lo que cambió en v0.9.70 es que
             // este número y el que se imprime en el log son ya el mismo (`Helpers/FlapsScale`).
-            if (ctx.FlapsPosition < FlapsScale.StabilizedMinPercent)
+            // **El 50 % viene del servidor** (`flaps_min_pct`); sin documento, `FlapsScale`.
+            double flapsMin = ScoringParameters.HasDocument ? gate.FlapsMinPct : FlapsScale.StabilizedMinPercent;
+            if (ctx.FlapsPosition < flapsMin)
             {
                 deductions += 4;
                 OnLog?.Invoke(_("Log_ApproachGateFlaps", ctx.FlapsPosition.ToString("F0")), Theme.Warning);

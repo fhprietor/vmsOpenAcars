@@ -8,6 +8,22 @@ namespace vmsOpenAcars.Helpers
     {
         // Polling
         /// <summary>
+        /// **Parámetros del ACARS desde el servidor** (`/api/acars/parameters`). **Apagado por defecto**:
+        /// esta funcionalidad cambia notas, así que se enciende a propósito en cada aerolínea hasta que
+        /// haya una build probada en vuelo. `acars_parameters_enabled = true` lo activa.
+        /// Apagado, el cliente se comporta exactamente como la 1.0.15.
+        /// </summary>
+        internal static bool AcarsParametersEnabled
+        {
+            get
+            {
+                string raw = ConfigurationManager.AppSettings["acars_parameters_enabled"];
+                if (string.IsNullOrWhiteSpace(raw)) return false;
+                return string.Equals(raw.Trim(), "true", System.StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(raw.Trim(), "1", System.StringComparison.Ordinal);
+            }
+        }
+        /// <summary>
         /// **TechLog** (VHOLAR, 04/12/2026): consulta si la aeronave es despachable. **Encendido por
         /// defecto** —decision del mantenedor— y **ausente = encendido**: el `.config` ya instalado no
         /// trae la clave, y una consulta fallida solo cuesta un aviso en el registro, nunca el vuelo.

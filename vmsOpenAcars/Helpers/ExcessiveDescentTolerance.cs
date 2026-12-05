@@ -1,3 +1,5 @@
+using System;
+
 namespace vmsOpenAcars.Helpers
 {
     /// <summary>
@@ -36,5 +38,16 @@ namespace vmsOpenAcars.Helpers
 
         /// <summary>¿La tasa vertical supera el umbral efectivo hacia abajo?</summary>
         internal static bool IsExcessive(int vsFpm) => vsFpm < EffectiveThresholdFpm;
+
+        /// <summary>
+        /// La misma pregunta con el **nominal que manda el servidor** (`stabilized.sink_max_fpm`). La
+        /// banda de 50 fpm se mantiene: cubre el ruido de la tasa vertical, no afloja el criterio.
+        /// </summary>
+        internal static bool IsExcessive(int vsFpm, double nominalFpm)
+            => vsFpm < nominalFpm + ToleranceFpm;
+
+        /// <summary>El umbral efectivo para el mensaje, con el nominal del servidor.</summary>
+        internal static int EffectiveThresholdFor(double nominalFpm)
+            => (int)System.Math.Round(nominalFpm + ToleranceFpm);
     }
 }
