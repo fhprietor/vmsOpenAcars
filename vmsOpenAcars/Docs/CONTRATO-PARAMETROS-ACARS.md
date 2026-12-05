@@ -114,8 +114,15 @@ Algunos criterios no se expresan con `up_to`. Se mandan como parámetros con nom
     "bank_max_deg": 7, "gear_required": true, "flaps_min_pct": 50 } }
 ```
 
-**Decisión pendiente con vosotros**: si preferís que **todo** sea bandas (aunque algunas sean de un solo
-tramo con `up_to: null`), el cliente lo prefiere: es **un solo evaluador** y un solo test.
+**Decidido: `params` se queda.** Los criterios complejos —aproximación estabilizada, zona de toque,
+centreline, localizer, mínimos, restricciones de SID/STAR, estabilización de motores— **no** se fuerzan a
+bandas: perderían expresividad (un `gear_required` no es un tramo) y obligarían a reescribir en el cliente
+reglas que ya funcionan y tienen sus tests. La forma de cada criterio la decide su `id`, y el catálogo de
+campos está en `ADMIN-PARAMETROS-PANTALLAS.md`.
+
+**Para el panel**: por eso la pantalla de edición es **un criterio a la vez**, con los campos de ese
+criterio y no una tabla genérica. Un formulario único con todos los parámetros es la forma más fácil de
+cambiar el que no era.
 
 ## 3. Caché y refresco
 
@@ -156,7 +163,14 @@ registro. Nunca aplicar medio conjunto sin decirlo.
 - **Intervalos de red** (polling, frecuencia de envío de posiciones): son decisiones de rendimiento, no
   de aerolínea. Un servidor lento que además dicta cada cuánto late el cliente empeora las dos cosas.
 
-## 7. Preguntas abiertas
+## 7. Cómo se edita esto: pantallas y catálogo
+
+El contrato dice **qué** viaja; cómo se administra está en **`ADMIN-PARAMETROS-PANTALLAS.md`**: seis pantallas
+por grupo (no una página en bruto), cada campo con nombre, unidad, valor actual, valor de compilación, rango,
+qué hace y qué cambia al moverlo, más un **simulador de nota** con un PIREP histórico y **rollback** de un
+clic.
+
+## 8. Preguntas abiertas
 
 1. **¿Perfiles por tipo de avión?** Un ATR y un 777 no se puntúan igual. Lo dejamos como
    `?aircraft_type=AT72` opcional, y si no viene, el perfil por defecto.
