@@ -383,9 +383,8 @@ namespace vmsOpenAcars.Services
             // ── Procedure Speed Restrictions ─────────────────────────────────────
             if (data.ProcedureSpdViolations > 0)
             {
-                int procSpdDed = Math.Min(
-                    data.ProcedureSpdViolations * ProcSpdDeductionPerEvent,
-                    MaxProcSpdDeduction);
+                int fallback = Math.Min(data.ProcedureSpdViolations * ProcSpdDeductionPerEvent, MaxProcSpdDeduction);
+                int procSpdDed = ScoringParameters.ProcedureSpeed(data.ProcedureSpdViolations, fallback);
                 result.Deductions.Add(new ScoringDeduction
                 {
                     Criterion      = "Procedure Speed",
@@ -398,7 +397,7 @@ namespace vmsOpenAcars.Services
             // ── Engine Stabilization ─────────────────────────────────────────────
             if (data.EngineStabilizationViolation)
             {
-                const int engStabDed = 5;
+                int engStabDed = ScoringParameters.EngineStab(true, 5);   // engine_stab.resta del servidor
                 result.Deductions.Add(new ScoringDeduction
                 {
                     Criterion      = "Engine Stabilization",
