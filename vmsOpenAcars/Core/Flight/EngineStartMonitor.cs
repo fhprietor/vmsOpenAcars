@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 
+using vmsOpenAcars.Helpers;
+
 namespace vmsOpenAcars.Core.Flight
 {
     /// <summary>Result of a pre-takeoff engine idle-time check.</summary>
@@ -331,9 +333,9 @@ namespace vmsOpenAcars.Core.Flight
                 N2Pct         = n2Pct,
                 OilPressPsi   = oilPressPsi,
                 OilTempDeg    = oilTempDeg,
-                N2Ok          = !n2Seen  || n2Pct       >= N2_IDLE_MIN_PCT,
+                N2Ok          = !n2Seen  || n2Pct       >= ScoringParameters.N2MinPct(N2_IDLE_MIN_PCT),
                 PressureOk    = !oilSeen || oilPressPsi  >= OIL_PRESS_GREEN_PSI,
-                TemperatureOk = !oilSeen || oilTempDeg   >= OIL_TEMP_GREEN_DEG,
+                TemperatureOk = !oilSeen || oilTempDeg   >= (ScoringParameters.OilMinC() ?? OIL_TEMP_GREEN_DEG),
             };
         }
 

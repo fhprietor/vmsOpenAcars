@@ -120,8 +120,39 @@ namespace vmsOpenAcars.Helpers
         internal static int PointsFor(double touchdownDistanceFt, double runwayLengthFt)
         {
             if (touchdownDistanceFt <= 0.0) return PointsZero;   // sin distancia: el criterio se omite
-            if (touchdownDistanceFt <= ZeroBandFt(runwayLengthFt)) return PointsZero;
-            if (touchdownDistanceFt <= ThreeBandFt(runwayLengthFt)) return PointsThree;
+
+            // **Desde el 05/12/2026 las cuatro bandas vienen del servidor** (`tdz`: `min_ft`,
+            // `pct_de_pista`, `techo_ft`, `pct_mitad_pista`). Los puntos siguen siendo 0 / 3 / 7 del
+            // cliente: el contrato no publica `puntos_*` para este criterio, solo la geometria.
+            AcarsCriterion criterion = null;
+            if (ScoringParameters.HasDocument)
+                ScoringParameters.Active.Criteria.TryGetValue("tdz", out criterion);
+
+            if (criterion?.Params == null)
+            {
+                if (touchdownDistanceFt <= ZeroBandFt(runwayLengthFt)) return PointsZero;
+                if (touchdownDistanceFt <= ThreeBandFt(runwayLengthFt)) return PointsThree;
+                return PointsSeven;
+            }
+
+            // Sin dato de longitud se degrada a la regla de siempre: no bloquear por una suposicion.
+            if (!HasRunwayLength(runwayLengthFt))
+            {
+                if (touchdownDistanceFt <= NoDataZeroBandFt) return PointsZero;
+                if (touchdownDistanceFt <= NoDataThreeBandFt) return PointsThree;
+                return PointsSeven;
+            }
+
+            double minFt = criterion.ParamDouble("min_ft") ?? ZeroBandFloorFt;
+            double pct = (criterion.ParamDouble("pct_de_pista") ?? 15.0) / 100.0;
+            double ceiling = criterion.ParamDouble("techo_ft") ?? TdzMarkingFt;
+            double halfPct = (criterion.ParamDouble("pct_mitad_pista") ?? 50.0) / 100.0;
+
+            double zeroBand = Math.Min(ceiling, Math.Max(minFt, pct * runwayLengthFt));
+            if (touchdownDistanceFt <= zeroBand) return PointsZero;
+
+            double threeBand = Math.Min(ceiling, halfPct * runwayLengthFt);
+            if (touchdownDistanceFt <= threeBand) return PointsThree;
             return PointsSeven;
         }
     }
