@@ -63,6 +63,11 @@ namespace vmsOpenAcars.Core.Flight
             // compone en `AcarsReporter` desde el snapshot del touchdown y aquí solo se concatena.
             string notes = $"vmsOpenAcars Report - Total: {a.TotalFlightTimeMinutes} min, " +
                            $"Flight: {a.ActualFlightTimeMinutes} min, Dist: {a.TotalDistanceNm:F1} NM";
+
+            // **La revision de los parametros va al PIREP** (`CONTRATO-PARAMETROS-ACARS` §7): es lo que
+            // permite explicar una nota días después sin abrir el hilo de la aerolínea.
+            if (ScoringParameters.HasDocument)
+                notes += $" | Parámetros {ScoringParameters.Active.Revision}";
             if (!string.IsNullOrEmpty(a.LandingWeatherLine))
                 notes += " | " + a.LandingWeatherLine;
             if (!string.IsNullOrEmpty(a.AirspaceViolationDetail))

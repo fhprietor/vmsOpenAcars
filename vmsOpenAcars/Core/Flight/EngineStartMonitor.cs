@@ -267,7 +267,7 @@ namespace vmsOpenAcars.Core.Flight
             string n2 = !s.N2DataSeen
                 ? "N2 s/d"
                 : s.N2Ok ? $"N2 {s.N2Pct:F0}%"
-                         : $"N2 {s.N2Pct:F0}% < {N2_IDLE_MIN_PCT:F0}%";
+                         : $"N2 {s.N2Pct:F0}% < {ScoringParameters.N2MinPct(N2_IDLE_MIN_PCT):F0}%";
 
             string oil;
             if (!s.OilDataSeen)
@@ -277,7 +277,7 @@ namespace vmsOpenAcars.Core.Flight
             else
             {
                 string temp  = s.TemperatureOk ? $"{s.OilTempDeg:F0}°C"
-                                               : $"{s.OilTempDeg:F0}°C < {OIL_TEMP_GREEN_DEG:F0}°C";
+                                               : $"{s.OilTempDeg:F0}°C < {(ScoringParameters.OilMinC() ?? OIL_TEMP_GREEN_DEG):F0}°C";
                 string press = s.PressureOk ? $"{s.OilPressPsi:F0}PSI"
                                             : $"{s.OilPressPsi:F0}PSI < {OIL_PRESS_GREEN_PSI:F0}PSI";
                 oil = $"OIL {temp}/{press}";
@@ -295,9 +295,9 @@ namespace vmsOpenAcars.Core.Flight
 
             var parts = new List<string>();
             if (s.N2DataSeen && !s.N2Ok)
-                parts.Add($"N2 {s.N2Pct:F0}% < {N2_IDLE_MIN_PCT:F0}%");
+                parts.Add($"N2 {s.N2Pct:F0}% < {ScoringParameters.N2MinPct(N2_IDLE_MIN_PCT):F0}%");
             if (s.OilDataSeen && !s.TemperatureOk)
-                parts.Add($"aceite {s.OilTempDeg:F0}°C < {OIL_TEMP_GREEN_DEG:F0}°C");
+                parts.Add($"aceite {s.OilTempDeg:F0}°C < {(ScoringParameters.OilMinC() ?? OIL_TEMP_GREEN_DEG):F0}°C");
             if (s.OilDataSeen && !s.PressureOk)
                 parts.Add($"presión {s.OilPressPsi:F0}PSI < {OIL_PRESS_GREEN_PSI:F0}PSI");
 
