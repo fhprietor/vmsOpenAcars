@@ -3,6 +3,24 @@
 ---
 
 
+## [1.0.13] — 04/12/2026
+
+**El estado del avión no aparecía en la fila del planificador, y el motivo se cortaba.** Reportado con
+la captura de HK6247 en la 1.0.12: la fila decía `HK6247 (A21N)` a secas y la línea de estado se
+quedaba en «NO DESPACHABLE — Avería de prueba para».
+
+- **`ListBox.FormattingEnabled` vale `false` por defecto y con eso el evento `Format` no se dispara**:
+  el sufijo se construía en el manejador y nunca se pintaba. Es el requisito del evento, no un adorno.
+  Con él puesto, la fila dice `HK6247 (A21N)   🔴 NO DESPACHABLE`.
+- **`lblStatus` medía 400×25**: una línea. Ahora 400×44 y el motivo del blocker se lee entero.
+- **`Helpers/BusyScope`**: con el VPS lento, pulsar un botón no daba ninguna señal —ni se deshabilitaba,
+  ni cambiaba el cursor, ni había mensaje— y se percibía como un cliente colgado. El ayudante pone las
+  tres cosas y las deshace solo con un `using`, incluso si la petición falla. Aplicado a la consulta
+  del estado y a `OBTENER OFP`; **queda pendiente** en `ENTRAR`, `DESPACHO`, `BITÁCORA`, `INICIAR` y
+  `TECLOG`.
+- Suite: **1 369** (1 368 + la que se omite).
+
+---
 ## [1.0.12] — 04/12/2026
 
 **TechLog v1: el cliente ya sabe si el avión es despachable, y el piloto puede reportar un defecto.**

@@ -496,6 +496,7 @@
     <Compile Include="Helpers\StabilizedApproachGate.cs" />
     <Compile Include="Helpers\GroundBeaconPolicy.cs" />
     <Compile Include="Helpers\TechLogContract.cs" />
+    <Compile Include="Helpers\BusyScope.cs" />
     <Compile Include="Services\ApiKeyStore.cs" />
     <Compile Include="Services\AuthService.cs" />
     <Compile Include="Services\TechLogService.cs" />

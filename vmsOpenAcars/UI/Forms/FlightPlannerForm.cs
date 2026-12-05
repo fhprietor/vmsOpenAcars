@@ -196,6 +196,9 @@ namespace vmsOpenAcars.UI
                 ForeColor = Theme.MainText,
                 Font = Theme.MainFont
             };
+            // `FormattingEnabled` es `false` por defecto y con eso el evento `Format` NO se dispara:
+            // el sufijo del estado no aparecia en la fila aunque la consulta llegara (HK6247, 04/12/2026).
+            lstAircraft.FormattingEnabled = true;
             lstAircraft.SelectedIndexChanged += LstAircraft_SelectedIndexChanged;
             lstAircraft.Format += LstAircraft_Format;
 
@@ -233,7 +236,7 @@ namespace vmsOpenAcars.UI
             lblStatus = new Label
             {
                 Location = new Point(20, 630),
-                Size = new Size(400, 25),
+                Size = new Size(400, 44),
                 ForeColor = Theme.Warning
             };
 
@@ -716,8 +719,14 @@ namespace vmsOpenAcars.UI
             if (!AppConfig.TechLogEnabled || aircraft == null || string.IsNullOrEmpty(aircraft.Id)) return;
             if (_techLog.ContainsKey(aircraft.Id)) return;
 
-            TechLogStatus status = await TechLogService.GetAsync(
-                AppConfig.VmsApiUrl, AppConfig.VmsApiKey, int.Parse(aircraft.Id)).ConfigureAwait(true);
+            // Con el VPS lento esto tarda y antes no daba ninguna señal: ahora el cursor de espera y el
+            // estado lo dicen mientras la consulta va en curso.
+            TechLogStatus status;
+            using (BusyScope.Working(this, null, lblStatus, "Consultando el estado del avión…"))
+            {
+                status = await TechLogService.GetAsync(
+                    AppConfig.VmsApiUrl, AppConfig.VmsApiKey, int.Parse(aircraft.Id)).ConfigureAwait(true);
+            }
 
             if (!status.IsUsable) return;
 
