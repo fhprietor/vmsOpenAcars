@@ -454,17 +454,7 @@ namespace vmsOpenAcars.Services
         /// Evaluates the landing vertical speed.
         /// Works with the absolute value — direction is irrelevant.
         /// </summary>
-        private static int CalcLandingRateDeduction(int landingRate)
-        {
-            int rate = Math.Abs(landingRate);
-
-            if (rate <= 150) return 0;   // Butter  — no deduction
-            if (rate <= 250) return 5;   // Smooth  — minor
-            if (rate <= 350) return 15;  // Normal  — moderate
-            if (rate <= 450) return 25;  // Hard    — significant
-            if (rate <= 650) return 35;  // Very Hard
-            return MaxLandingRateDeduction; // Slam (> 650 ft/min)
-        }
+        private static int CalcLandingRateDeduction(int landingRate) => LandingRateBands.Deduction(landingRate);
 
         /// <summary>
         /// Evaluates G-force at touchdown.
@@ -541,16 +531,7 @@ namespace vmsOpenAcars.Services
         // ─── Rating label ─────────────────────────────────────────────────────────
 
         /// <summary>Returns a human-readable landing quality label based on vertical speed.</summary>
-        private static string GetLandingRating(int landingRate)
-        {
-            int rate = Math.Abs(landingRate);
-            if (rate <= 150) return "Butter";
-            if (rate <= 250) return "Smooth";
-            if (rate <= 350) return "Normal";
-            if (rate <= 450) return "Hard";
-            if (rate <= 650) return "Very Hard";
-            return "Slam";
-        }
+        private static string GetLandingRating(int landingRate) => LandingRateBands.Label(landingRate);
 
         /// <summary>
         /// Resolves the rating label, or "Unknown" when the flight has no captured

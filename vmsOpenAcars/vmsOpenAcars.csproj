@@ -497,6 +497,7 @@
     <Compile Include="Helpers\GroundBeaconPolicy.cs" />
     <Compile Include="Helpers\TechLogContract.cs" />
     <Compile Include="Helpers\BusyScope.cs" />
+    <Compile Include="Helpers\LandingRateBands.cs" />
     <Compile Include="Services\ApiKeyStore.cs" />
     <Compile Include="Services\AuthService.cs" />
     <Compile Include="Services\TechLogService.cs" />

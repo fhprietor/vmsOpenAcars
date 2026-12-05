@@ -3,6 +3,24 @@
 ---
 
 
+## [1.0.15] — 05/12/2026
+
+**La penalización por Landing Rate se relaja: de 0 a −300 fpm no se deduce nada.** Política nueva de
+VHOLAR (05/12/2026): un aterrizaje firme no es un error —es la técnica correcta en pista corta o con
+pendiente, como SKFL o SKSM— y penalizarlo empuja a flotar y a perseguir el «butter».
+
+- **Tabla nueva**: `≤300 = 0` · `≤400 = 5` · `≤500 = 15` · `≤650 = 25` · `>650 = 40`. El techo sigue en 40.
+- **Y las tasas positivas puntúan 0**: con `Math.Abs` un **+150 fpm** en SKFL se cobraba como un −150.
+  Una tasa ≥ 0 no es una tasa de descenso, es un artefacto de pendiente o de medición.
+- **`Helpers/LandingRateBands`** (puro, con test): la tabla estaba **duplicada** entre
+  `ScoringService.CalcLandingRateDeduction` y `GetLandingRating`, así que el rótulo y los puntos podían
+  divergir —la misma trampa que este repo cerró para G-Force en v0.9.74—. Ahora los dos métodos
+  delegan en una sola tabla. Hay **seis rótulos para cinco cortes**: el «butter» sigue en 150 fpm.
+- **Lo que no cambia**: el resto de criterios, y el máximo del criterio sigue siendo −40.
+- Tests: **1 359** (1 358 + la que se omite). El recuento **baja** porque la banda de 150–300 deja de
+  ser una fila de datos propia: es cobertura distinta, no menos.
+
+---
 ## [1.0.14] — 05/12/2026
 
 **Los cuatro botones que esperan al servidor ya avisan de que están trabajando.** Reportado con el VPS

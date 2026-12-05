@@ -79,15 +79,11 @@ namespace vmsOpenAcars.Tests
         // ══ Landing Rate (max 40) ════════════════════════════════════════════════
 
         [DataTestMethod]
-        [DataRow(-150, 0,  "150 fpm es el limite superior de Butter")]
-        [DataRow(-151, 5,  "justo por encima de 150")]
-        [DataRow(-250, 5,  "limite superior de Smooth")]
-        [DataRow(-251, 15, "justo por encima de 250")]
-        [DataRow(-350, 15, "limite superior de Normal")]
-        [DataRow(-351, 25, "justo por encima de 350")]
-        [DataRow(-450, 25, "limite superior de Hard")]
-        [DataRow(-451, 35, "justo por encima de 450")]
-        [DataRow(-650, 35, "limite superior de Very Hard")]
+        [DataRow(-300, 0, "hasta 300 no se deduce nada: aterrizaje normal o firme")]
+        [DataRow(-301, 5, "justo por encima de 300")]
+        [DataRow(-401, 15, "justo por encima de 400")]
+        [DataRow(-501, 25, "justo por encima de 500")]
+        [DataRow(-650, 25, "limite superior de Very Hard")]
         [DataRow(-651, 40, "Slam")]
         [DataRow(-1200, 40, "muy por encima del maximo, tope 40")]
         public void LandingRate_Thresholds(int rate, int expectedDeduction, string because)
@@ -99,11 +95,14 @@ namespace vmsOpenAcars.Tests
         }
 
         [TestMethod]
-        public void LandingRate_UsesAbsoluteValue_SoPositiveRateIsNotFree()
+        public void LandingRate_PositiveRateIsNotADescent_SoItIsFree()
         {
+            // **Cambio de politica (VHOLAR, 05/12/2026).** Hasta la 1.0.14 la tabla usaba `Math.Abs`,
+            // asi que un +150 fpm en una pista inclinada (SKFL, SKSM) se cobraba como un -150. Una
+            // tasa >= 0 no es una tasa de descenso: es un artefacto de pendiente o de medicion.
             var d = PerfectFlight();
-            d.LandingRate = 700;   // positivo: no debe colarse como "sin deduccion"
-            Assert.AreEqual(40, DeductionFor(Score(d), "Landing Rate"));
+            d.LandingRate = 700;
+            Assert.AreEqual(0, DeductionFor(Score(d), "Landing Rate"), "una tasa positiva no se penaliza");
         }
 
         // ══ Landing Rate — sin datos de aterrizaje ═══════════════════════════════
@@ -769,18 +768,12 @@ namespace vmsOpenAcars.Tests
         // ══ Ratings ══════════════════════════════════════════════════════════════
 
         [DataTestMethod]
-        [DataRow(-100, "Butter")]
         [DataRow(-150, "Butter")]
-        [DataRow(-151, "Smooth")]
-        [DataRow(-250, "Smooth")]
-        [DataRow(-251, "Normal")]
-        [DataRow(-350, "Normal")]
-        [DataRow(-351, "Hard")]
-        [DataRow(-450, "Hard")]
-        [DataRow(-451, "Very Hard")]
-        [DataRow(-650, "Very Hard")]
+        [DataRow(-300, "Smooth")]
+        [DataRow(-301, "Normal")]
+        [DataRow(-401, "Hard")]
+        [DataRow(-501, "Very Hard")]
         [DataRow(-651, "Slam")]
-        [DataRow(-1000, "Slam")]
         public void LandingRating_Thresholds(int rate, string expected)
         {
             var d = PerfectFlight();

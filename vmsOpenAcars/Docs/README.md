@@ -11,6 +11,7 @@ silencio y llegaron a publicarse versiones con 5 releases de retraso.
 | `NOTAS-PILOTOS-1.0.7.md` | **Pilotos** | **Beacon con motor en marcha**: arrancar sin beacon ahora penaliza 5 puntos (antes el chequeo solo corría en el aire). Incluye la tabla con hotel mode, liberación de hélice y switch compartido |
 | `NOTAS-PILOTOS-1.0.8.md` | **Pilotos** | Una sola instancia del ACARS (la segunda trae al frente la que ya está) y escrituras seguras de configuración y bases de datos |
 | `NOTAS-PILOTOS-1.0.9.md` | **Pilotos** | El OFP de un carguero se acepta aunque SimBrief y la flota lo escriban distinto (`MD11F`/`MD11`, `B77F`/`B77L`), y un rechazo dice ahora los dos códigos |
+| `NOTAS-PILOTOS-1.0.15.md` | **Pilotos** | **Landing Rate**: de 0 a −300 fpm sin deducción, y las tasas positivas puntúan 0 |
 | `NOTAS-PILOTOS-1.0.14.md` | **Pilotos** | Los cuatro botones que esperan al servidor ya avisan (cursor, botón deshabilitado y mensaje) |
 | `NOTAS-PILOTOS-1.0.13.md` | **Pilotos** | El estado del avión **en la fila** (faltaba `FormattingEnabled`), el motivo sin cortar y los botones que avisan mientras trabajan |
 | `NOTAS-PILOTOS-1.0.12.md` | **Pilotos** | **TechLog**: el estado de aeronavegabilidad junto a la matrícula en el planificador (🟢🟡🔴 con motivo), el formulario de reporte con NO-GO y el `bid` que ya lleva `aircraft_id` |
