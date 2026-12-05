@@ -5,8 +5,10 @@ uno anterior. Un documento enviado **no se toca nunca**: si algo cambia, sale el
 anterior queda como histórico.
 
 - **Nombre:** `RESPUESTA-VMSOPENACARS-NN-TEMA.md`, con `NN` consecutivo **global** de dos dígitos.
-- **Cada uno repite el estado vigente completo**, para que phpVMS no tenga que releer nada.
-- El índice se actualiza en el mismo cambio que el documento.
+- **El `NN` continúa desde el más alto que exista en `Docs/`**, no desde uno propio de esta serie. Antes de
+  crear uno: listar `Docs` filtrando por `RESPUESTA*` y mirar el número mayor.
+- **Cada uno repite el estado vigente completo**, para que el destinatario no tenga que releer nada.
+- El índice se actualiza **en el mismo cambio** que el documento.
 
 ---
 
@@ -14,17 +16,18 @@ anterior queda como histórico.
 
 | NN | Documento | Fecha | Tema | Estado |
 |---|---|---|---|---|
-| 01 | `RESPUESTA-A-VHOLAR-TECHLOG.md` | 05/12/2026 | TechLog v1: integración, verificación y dos hallazgos | **Enviado** |
-| 02 | `RESPUESTA-A-VHOLAR-PARAMETROS.md` | 05/12/2026 | Parámetros del ACARS: verificación del endpoint y diff contra el cliente | **Enviado** |
-| 03 | `RESPUESTA-VMSOPENACARS-03-PARAMETROS-V1.md` | 05/12/2026 | Parámetros del ACARS v1 — estado vigente completo, conforme a la convención | **Vigente** |
+| 01–20 | `RESPUESTA2-…` … `RESPUESTA20-PHPVMS-AGL-FUNCIONAL-2026-11-18.md` | sept–nov 2026 | Serie anterior: NavData (rutas, tiles, empalmes, TCH), phpVMS (flare, ventana Vref, AGL funcional) y conectividad | Histórico |
+| 21 | `RESPUESTA-A-VHOLAR-TECHLOG.md` | 05/12/2026 | TechLog v1: integración, verificación y dos hallazgos | Enviado |
+| 22 | `RESPUESTA-A-VHOLAR-PARAMETROS.md` | 05/12/2026 | Parámetros del ACARS: verificación del endpoint y diff contra el cliente | Enviado |
+| 23 | `RESPUESTA-VMSOPENACARS-23-PARAMETROS-V1.md` | 05/12/2026 | Parámetros del ACARS v1 — estado vigente completo | **Vigente** |
 
-Los **01** y **02** se escribieron antes de esta convención y conservan su nombre original: ya salieron y
-no se renombran. El **03** es el primero con el nombre nuevo y **sustituye a ambos como referencia viva**
-de lo que está acordado.
+**Nota de la numeración**: las respuestas **21** y **22** se escribieron antes de fijar la regla del
+nombre y conservan el suyo, porque ya salieron. El **23** es el primero con el formato nuevo y
+**sustituye a los anteriores como referencia viva** de lo acordado sobre parámetros.
 
 ---
 
-## Qué queda pendiente de VHOLAR, a día del 03
+## Qué queda pendiente de VHOLAR, a día del 23
 
 | Punto | Qué necesitamos |
 |---|---|

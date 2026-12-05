@@ -1,4 +1,4 @@
-# Respuesta 03 — Parámetros del ACARS (v1), estado vigente completo
+# Respuesta 23 — Parámetros del ACARS (v1), estado vigente completo
 
 **Para:** servidor VHOLAR (phpVMS)
 **De:** vmsOpenACARS
