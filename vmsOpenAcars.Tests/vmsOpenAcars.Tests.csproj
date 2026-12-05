@@ -250,6 +250,8 @@
     <Compile Include="SimLinkFailureTests.cs" />
     <Compile Include="GroundBeaconPolicyTests.cs" />
     <Compile Include="TechLogContractTests.cs" />
+    <Compile Include="AcarsParametersTests.cs" />
+    <Compile Include="AcarsParamsPolicyTests.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
   </ItemGroup>
   <ItemGroup>
@@ -259,6 +261,9 @@
     <Content Include="Fixtures\route-airspace-2026-11-16.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
+  <Content Include="Fixtures\acars-parameters-2026-12-05.json">
+    <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+  </Content>
     <!-- Taxiways reales de SKBO para el caso G74 -> A3 de 14L (TaxiRouteCaseTests). -->
     <Content Include="Fixtures\SKBO-taxi-2026-09-29.csv">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>

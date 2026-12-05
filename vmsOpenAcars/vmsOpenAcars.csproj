@@ -498,9 +498,12 @@
     <Compile Include="Helpers\TechLogContract.cs" />
     <Compile Include="Helpers\BusyScope.cs" />
     <Compile Include="Helpers\LandingRateBands.cs" />
+    <Compile Include="Helpers\AcarsParameters.cs" />
+    <Compile Include="Helpers\AcarsParamsPolicy.cs" />
     <Compile Include="Services\ApiKeyStore.cs" />
     <Compile Include="Services\AuthService.cs" />
     <Compile Include="Services\TechLogService.cs" />
+    <Compile Include="Services\AcarsParametersService.cs" />
     <Compile Include="UI\Forms\LoginForm.cs" />
     <Compile Include="UI\Forms\TechLogReportForm.cs" />
     <None Include="Languages\en.json" />
