@@ -130,8 +130,8 @@ namespace vmsOpenAcars.Helpers
     ///
     /// **Lo que el servidor no dice y hay que saber**: el `type` del techlog **no sirve para comparar
     /// aviones** (N676VH es `B77F` aquí y `B77L` en el PIREP: el mismo avión con dos nombres, el caso
-    /// de la 1.0.4). Se compara por `id`. Y `health_pct` llega a 50 con 0 horas: es una célula sin
-    /// historial, no una avería, así que el badge **no** se pone rojo por salud —manda `dispatchable`.
+    /// de la 1.0.4). Se compara por `id`.
+    /// **`health_pct` es el MÍNIMO de vida restante entre componentes** (VHOLAR, 05/12/2026): 50 significa que la pieza más gastada va por la mitad, y en HK6247 es la línea base de la flota (`fh_total: 0` = ningún PIREP aplicado al libro). **No bloquea ni avisa por sí solo** —los degradados salen en `warnings` por debajo del 15 %—, así que el badge no se pone rojo por salud: manda `dispatchable`. La lectura de «célula sin historial» que se escribió aquí el 04/12/2026 era **incorrecta**; la consecuencia práctica no cambia, pero el porqué sí.
     /// </summary>
     internal static class TechLogContract
     {

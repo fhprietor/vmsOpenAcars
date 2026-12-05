@@ -2138,6 +2138,7 @@ namespace vmsOpenAcars.UI.Forms
         private async void BtnLogin_Click(object sender, EventArgs e)
         {
             btnLogin.Enabled = false;
+            this.Cursor = Cursors.WaitCursor;   // el login es la espera más larga con el VPS lento
             try
             {
                 await _viewModel.Login();
@@ -2151,6 +2152,7 @@ namespace vmsOpenAcars.UI.Forms
             finally
             {
                 btnLogin.Enabled = true;
+                this.Cursor = Cursors.Default;
             }
         }
 
@@ -2166,8 +2168,14 @@ namespace vmsOpenAcars.UI.Forms
                 return;
             }
 
-            // Verificar y limpiar PIREPs activos (huérfanos)
-            var canContinue = await _viewModel.CheckAndCleanActivePireps();
+            // Verificar y limpiar PIREPs activos (huérfanos). Con el servidor lento esto tarda y antes
+            // no daba ninguna señal: el `BusyScope` pone el cursor de espera y deshabilita el botón
+            // mientras la petición va en curso, y lo restaura aunque falle.
+            bool canContinue;
+            using (BusyScope.Working(this, btnSimbrief, null, "Comprobando PIREPs abiertos…"))
+            {
+                canContinue = await _viewModel.CheckAndCleanActivePireps();
+            }
 
             if (!canContinue)
             {
@@ -2221,7 +2229,12 @@ namespace vmsOpenAcars.UI.Forms
         private async void BtnStartStop_Click(object sender, EventArgs e)
         {
             // Por el comando, no por el rótulo: ver `_startStopCommand`.
-            await _viewModel?.HandleStartStopButton(_startStopCommand);
+            // Arrancar arrastra prefile + conexión: con el servidor lento es la espera más larga de
+            // todas y antes no daba señal alguna.
+            using (BusyScope.Working(this, btnStartStop, null, "Iniciando vuelo…"))
+            {
+                await _viewModel?.HandleStartStopButton(_startStopCommand);
+            }
         }
 
         private async void BtnCancel_Click(object sender, EventArgs e)
@@ -2348,6 +2361,7 @@ namespace vmsOpenAcars.UI.Forms
             }
 
             btnOfp.Enabled = false;
+            this.Cursor = Cursors.WaitCursor;   // la descarga del PDF es red pura
             try
             {
                 string pdfPath = await _viewModel.DownloadOFPPdfAsync();
@@ -2368,6 +2382,7 @@ namespace vmsOpenAcars.UI.Forms
             finally
             {
                 btnOfp.Enabled = true;
+                this.Cursor = Cursors.Default;
             }
         }
 

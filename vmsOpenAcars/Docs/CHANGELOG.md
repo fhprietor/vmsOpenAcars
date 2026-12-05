@@ -3,6 +3,27 @@
 ---
 
 
+## [1.0.14] — 05/12/2026
+
+**Los cuatro botones que esperan al servidor ya avisan de que están trabajando.** Reportado con el VPS
+lento: pulsar y no ver nada —ni el botón se deshabilita, ni cambia el cursor, ni hay mensaje— se percibe
+como un cliente colgado aunque la petición esté en curso.
+
+- **`ENTRAR`**: cursor de espera, restaurado en su `finally` junto al botón.
+- **`DESPACHO`**: `BusyScope` alrededor de la comprobación de PIREPs abiertos, con «Comprobando PIREPs
+  abiertos…» en el estado.
+- **`INICIAR`**: `BusyScope` con «Iniciando vuelo…». Es la espera más larga de todas: arrastra prefile y
+  conexión.
+- **`OBTENER OFP`**: ya deshabilitaba el botón; se le añade el cursor, que faltaba.
+- Reparto completo: `Helpers/BusyScope` (1.0.13) más los cinco puntos que lo usan —la consulta del
+  estado, `OBTENER OFP`, `ENTRAR`, `DESPACHO` e `INICIAR`—. `TECLOG` no lo necesita: su formulario tiene
+  su propio «Enviando…».
+- Documentación nueva: `Docs/GUIA-PILOTOS-NO-GO-Y-TECLOG.md` (para pilotos) y
+  `Docs/RESPUESTA-A-VHOLAR-TECHLOG.md` (respuesta al contrato, con las dos respuestas de VHOLAR del
+  05/12/2026 y la corrección de `health_pct`).
+- Suite: **1 369** (1 368 + la que se omite).
+
+---
 ## [1.0.13] — 04/12/2026
 
 **El estado del avión no aparecía en la fila del planificador, y el motivo se cortaba.** Reportado con
