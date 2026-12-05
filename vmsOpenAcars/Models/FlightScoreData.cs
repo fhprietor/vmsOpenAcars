@@ -172,6 +172,13 @@ public bool BelowMinimums { get; set; }
         /// </summary>
         public bool SingleEngineTaxi { get; set; }
 
+        /// <summary>
+        /// **Porcentaje del tiempo en movimiento con un solo motor** (el mayor de salida y llegada).
+        /// Lo calcula `Helpers/SingleEngineTaxiPolicy` y lo publica el veredicto del rodaje; el scoring
+        /// lo compara con el umbral del servidor (`bonus.single_engine_taxi.threshold_pct`).
+        /// </summary>
+        public double SingleEngineTaxiPercent { get; set; }
+
         /// <summary>Propulsion type — controls bonus eligibility rules.</summary>
         public ScoredEngineType EngineType { get; set; }
 

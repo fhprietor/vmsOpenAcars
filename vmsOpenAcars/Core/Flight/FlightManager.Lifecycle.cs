@@ -406,6 +406,9 @@ namespace vmsOpenAcars.Core.Flight
             LocalizerViolations          = _approachValidator.LocalizerViolations,
             BelowMinimums                = _approachValidator.BelowMinimums,
             SingleEngineTaxi             = _pen.SingleEngineTaxiDetected && _pen.BothEnginesRunning,
+            // **El porcentaje, no solo el bool**: el umbral del servidor se aplica sobre la cifra. Se toma
+            // el mayor de las dos fases: el bonus se concede si cualquiera de los dos rodajes cumple.
+            SingleEngineTaxiPercent      = Math.Max(TaxiOutSingleEngineVerdict().Percent, TaxiInSingleEngineVerdict().Percent),
             EngineType                   = LastRawData?.EngineCategory == FsuipcService.AircraftCategory.Piston    ? Models.ScoredEngineType.Piston
                                          : LastRawData?.EngineCategory == FsuipcService.AircraftCategory.Turboprop ? Models.ScoredEngineType.Turboprop
                                          : Models.ScoredEngineType.Jet,

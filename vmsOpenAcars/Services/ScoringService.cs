@@ -419,8 +419,9 @@ namespace vmsOpenAcars.Services
                 else if (data.EngineType == Models.ScoredEngineType.Turboprop)
                 {
                     // Turboprops do not require reverser cool-down; bonus always granted.
-                    result.SingleEngineTaxiBonus = 5;
-                    result.TotalScore = Math.Min(100, result.TotalScore + 5);
+                    int bonus = ScoringParameters.SingleEngineTaxi(data.SingleEngineTaxiPercent, 5);
+                    result.TotalScore = Math.Min(100, result.TotalScore + bonus);
+                    result.SingleEngineTaxiBonus = bonus;
                 }
                 else
                 {
@@ -430,8 +431,9 @@ namespace vmsOpenAcars.Services
                     bool stabilizedOk  = !data.EngineStabilizationViolation;
                     if (warmupOk && cooldownOk && stabilizedOk)
                     {
-                        result.SingleEngineTaxiBonus = 5;
-                        result.TotalScore = Math.Min(100, result.TotalScore + 5);
+                        int bonus = ScoringParameters.SingleEngineTaxi(data.SingleEngineTaxiPercent, 5);
+                        result.TotalScore = Math.Min(100, result.TotalScore + bonus);
+                    result.SingleEngineTaxiBonus = bonus;
                     }
                     else
                     {

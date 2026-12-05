@@ -111,5 +111,32 @@ namespace vmsOpenAcars.Tests
             Assert.IsFalse(ScoringParameters.HasDocument);
             Assert.AreEqual(15, Deduction("Landing Rate", Landing(-450)), "vuelve el valor de compilación");
         }
+
+        [TestMethod]
+        public void ElBonusDeMotorUnico_AplicaElUmbralDelServidor()
+        {
+            AcarsParameters p = AcarsParameters.Parse(Fixture());
+            Assert.IsTrue(p.Validate(out _));
+            ScoringParameters.Set(p, null);
+
+            // Umbral del 50 %: 60 % cobra, 40 % no. Antes el cliente solo tenia un bool.
+            var sesenta = new FlightScoreData
+            {
+                LandingDataCaptured = true, LandingRate = -120, LandingGForce = 1.1, LandingBank = 0.5,
+                LandingPitch = 3.0, SingleEngineTaxi = true, SingleEngineTaxiPercent = 60,
+                EngineType = Models.ScoredEngineType.Turboprop,
+            };
+            Assert.AreEqual(5, new ScoringService().Calculate(sesenta).SingleEngineTaxiBonus,
+                "60 % supera el umbral del 50 %");
+
+            var cuarenta = new FlightScoreData
+            {
+                LandingDataCaptured = true, LandingRate = -120, LandingGForce = 1.1, LandingBank = 0.5,
+                LandingPitch = 3.0, SingleEngineTaxi = true, SingleEngineTaxiPercent = 40,
+                EngineType = Models.ScoredEngineType.Turboprop,
+            };
+            Assert.AreEqual(0, new ScoringService().Calculate(cuarenta).SingleEngineTaxiBonus,
+                "40 % no llega al umbral");
+        }
     }
 }
