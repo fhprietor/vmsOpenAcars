@@ -3,6 +3,39 @@
 ---
 
 
+## [1.0.16] — 05/12/2026
+
+**La puntuación puede venir del servidor: el ACARS pregunta sus umbrales antes de prefilar.** Los
+diecisiete criterios y el bonus se leen de `GET /api/acars/parameters` (v1) cuando la aerolínea lo
+publica; sin documento válido se usan los valores de compilación, que son los de la 1.0.15. **El
+interruptor `acars_parameters_enabled` viene APAGADO**: con el `.config` tal cual, esta build se comporta
+exactamente como la anterior.
+
+- **Documento y validación** (`Helpers/AcarsParameters`): los siete pasos de
+  `CONTRATO-PARAMETROS-ACARS.md` §4.2, con las dos reglas cerradas con VHOLAR el 05/12/2026: un `params`
+  desconocido **se ignora y se anota** (v1 es aditivo) y un `id` **que falta rechaza el conjunto entero**
+  (aplicar media tabla produce una nota que no se puede explicar en el PIREP).
+- **Los 17 criterios y el bonus leen del documento**: los 7 de bandas y `pitch`/`centreline` en
+  `ScoringService`; `stabilized` (gate, descenso, actitud, tren, flaps), `localizer` y `minimums` en
+  `ApproachValidator`; `tdz` en `TouchdownZonePolicy`; `engine_stab` en `EngineStartMonitor` (N2 y
+  aceite, con `oil_min_c` sin efecto cuando el avión no publica temperatura, como el 777F del PMDG); y
+  `procedure_speed` y el bonus de motor único en el scoring.
+- **El bonus necesita el porcentaje, no un bool**: `FlightScoreData.SingleEngineTaxiPercent` nuevo,
+  rellenado en `BuildScoreData` con el mayor de los dos veredictos, y comparado contra el
+  `threshold_pct` del documento.
+- **La revisión va al PIREP**: el `notes` lleva `| Parámetros 2026-12-05.2`. Es lo que permite explicar
+  una nota días después sin abrir el hilo con la aerolínea.
+- **Los rótulos del motor usan el umbral aplicado**, no la constante de compilación: era el pendiente
+  que dejaba el número pintado distinto del aplicado (el bug de G-Force de v0.9.74, otra vez).
+- **`localizer` y `minimums` conservan su ventana del cliente** (500-50 ft AGL): el contrato no la
+  publica. Y el **reparto de alabeo por clase** no se sustituye por el `bank_max_deg` único del
+  documento: aplicar 7° a todos endurecería el criterio de los ligeros sin que nadie lo pidiera.
+- **Tests: 1383** (1 459 antes de la poda de filas, ver 1.0.15). Los nuevos usan la fixture del
+  documento **real** `2026-12-05.2` capturado del cable y prueban que el enganche cambia la nota: se
+  altera una banda y el toque de −450 fpm pasa de 15 a 30.
+
+---
+
 ## [1.0.15] — 05/12/2026
 
 **La penalización por Landing Rate se relaja: de 0 a −300 fpm no se deduce nada.** Política nueva de

@@ -4,7 +4,7 @@
 
 Cliente ACARS de escritorio (Windows Forms, .NET 4.8, C# 7.3) que conecta simuladores de vuelo con aerolíneas virtuales basadas en phpVMS v7. Lee datos del simulador vía FSUIPC/XUIPC y los envía a la API REST de phpVMS.
 
-**Versión actual:** v1.0.15  
+**Versión actual:** v1.0.16  
 **IDE:** Visual Studio 2017 (compilar siempre desde el IDE, nunca desde CLI)
 
 ## Stack
@@ -119,6 +119,31 @@ sesión o de máquina**. Lo que no está en un archivo, no existe.
 
 ---
 
+## Parámetros del ACARS desde el servidor — v1.0.16
+
+**La puntuación puede venir de `GET /api/acars/parameters` (v1)**, publicado por VHOLAR. Los 17 criterios
+y el bonus se leen antes de prefilar (`MainViewModel.LoadParametersAsync`, desde `SetActivePlan`); sin
+documento válido mandan los valores de compilación, que son los de la 1.0.15. **El interruptor
+`acars_parameters_enabled` de `AppConfig` viene APAGADO**: con el `.config` tal cual, la 1.0.16 se
+comporta como la 1.0.15.
+
+- **Documento y validación**: `Helpers/AcarsParameters` (léelo, `Parse` + `Validate`, siete pasos).
+  `Services/AcarsParametersService` (GET con `ETag`/`If-None-Match`, **304 reutiliza**, caché ≤300 s,
+  **nunca lanza**).
+- **Evaluadores**: `Helpers/AcarsParamsPolicy` (los 10 con `params`, todos puros) y
+  `Helpers/ScoringParameters`, que es **el único punto por el que el scoring pregunta**: cada método
+  recibe el valor de compilación como respaldo y solo lo usa cuando NO hay documento.
+- **Dos reglas cerradas con el servidor (05/12/2026)**: un `params` desconocido **se ignora y se anota**
+  (v1 es aditivo); un `id` **que falta rechaza el conjunto entero** (media tabla da una nota que no se
+  puede explicar en el PIREP). El orden completo está en `Docs/CONTRATO-PARAMETROS-ACARS.md` §4.2.
+- **La revisión viaja al PIREP** en el `notes` (`| Parámetros 2026-12-05.2`) y al registro al cargar.
+- **Lo que NO se sustituye, y por qué**: el reparto de **alabeo por clase** (`StabilizedApproachGate`,
+  15/20/30°) no se cambia por el `bank_max_deg` único del documento —aplicar 7° a todos endurecería el
+  criterio de los ligeros—; y la ventana del `localizer` (500-50 ft AGL) es del cliente porque el
+  contrato no la publica.
+- **Fixture real**: `vmsOpenACars.Tests/Fixtures/acars-parameters-2026-12-05.json` es el cuerpo literal
+  del cable. Los `ScoringParametersWiringTests` **alteran** una banda para probar que el enganche cambia
+  la nota (el documento real coincide en valores con el cliente y no distinguiría).
 ## Scoring — `Services/ScoringService.cs`
 
 17 criterios + 1 bonificación. Parte de 100, deduce (mín 0), luego bonus (máx 100):
@@ -671,7 +696,7 @@ El índice de archivos está en **`Docs/architecture.md`**.
 
 ## Tests
 
-`vmsOpenACars.Tests/` (proyecto hermano de `vmsOpenAcars`, en la solución). **1362 tests** (1 se omite sola).
+`vmsOpenACars.Tests/` (proyecto hermano de `vmsOpenAcars`, en la solución). **1383 tests** (1 se omite sola).
 **v1.0.10**: el N2 se lee de `0x2008`/`0x2108` (no de `0x2220`/`0x2420`, que son fuel flow del motor 3), las guardas de estabilización son **por motor** y la línea de pista publica cifra y umbral — `EngineStartMonitorTests` (8) y detalle en `Docs/CHANGELOG.md`.
 **v1.0.9**: el tipo del OFP se compara por **notación** (sin guiones ni `F` final de carga: `MD11F` ≡ `MD11`) y la guarda del B77W queda fijada por test — detalle en `Docs/architecture.md`.
 **v1.0.8**: instancia única (`Local\`), escrituras atómicas y SQLite con `busy_timeout`/WAL — detalle en `Docs/architecture.md`.
