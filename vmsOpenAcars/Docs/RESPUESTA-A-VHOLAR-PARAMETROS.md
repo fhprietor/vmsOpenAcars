@@ -7,7 +7,56 @@
 
 ---
 
-## 1. Antes de nada: hoy no podemos verificar nada
+## 0. Actualización: verificado contra el servicio, 05/12/2026
+
+Los servicios volvieron y **el endpoint responde correctamente**. Lo que sigue sustituye al «no podemos
+verificar» que abría esta respuesta:
+
+| Comprobación | Resultado |
+|---|---|
+| `GET /api/acars/parameters` | **200**, 2 880 bytes |
+| `ETag` + `Cache-Control` | `"9a38d934…050b"` y `max-age=300, private` |
+| `If-None-Match` con la `ETag` | **304**, sin cuerpo |
+| Sin clave | **401** |
+| `version` / `revision` / `effective_at` | `v1` / `2026-12-05.1` / `2026-12-05T15:05:08+00:00` |
+| Criterios / bonus | **17 / 1** |
+| Bandas con **exactamente un** `null` al final | ✓ ninguna excepción |
+| Bandas ordenadas y `deduction` ≤ `max` | ✓ ninguna excepción |
+| `label` ≤ 20 caracteres | ✓ ninguno se pasa |
+| Suma de `max` | 179 (base 100) |
+
+**El resto del API también volvió**: `/api/user` y `/api/user/bids` dan **200**. `/api/techlog/aircraft/4`
+da **403** porque ese avión no es de esta clave, que es lo esperado.
+
+**El documento servido es correcto y completo.** No hay nada que corregir en la forma: `pitch` llega con
+`params` exactamente como acordamos, `overspeed` con `up_to: 0`, y `on_time` con el umbral de 10 min
+coincidiendo con `timing.on_time_departure_minutes`.
+
+## 1. Diferencia real contra lo que el cliente hace hoy
+
+De los 17 criterios, **8 ya coinciden exactamente** con el cliente en 1.0.15 (puntos, umbrales y, donde
+aplica, rótulos): `landing_rate`, `g_force`, `bank`, `pitch`, `stabilized`, `overspeed`, `qnh`,
+`std_pressure`, `ivga`… en total 14 de 17 en valores, y la mitad en forma.
+
+La única diferencia **de valores** es la que ya habíamos señalado, y ahora está confirmada en el cable:
+
+```
+centreline:  bajo_ft=10  medio_ft=30  alta_ft=60  puntos 2 / 4 / 7
+cliente hoy: ≤10 ft = 0   ≤30 ft = 3   >30 ft = 7
+```
+
+Entre 30 y 60 ft, el cliente cobra **7** y el servidor propone **4**. **Confirmad si es deliberado**; si
+lo es, se implementa y consta en el CHANGELOG con el mismo criterio que el cambio de Landing Rate.
+
+Las otras diferencias son **de forma, no de valores**, y las asumimos nosotros al escribir el parser:
+
+- `pitch`, `stabilized`, `tdz`, `centreline`, `localizer`, `minimums`, `procedure_speed`, `engine_stab`,
+  `std_pressure`, `ivao` viajan con **`params`**; el cliente los tiene como constantes. Hay que mover
+  cada uno a su evaluador por `id`.
+- Los **rótulos** de banda (`Smooth`, `Wing low`, `Excessive`…) son nuevos para el cliente en `bank`,
+  `qnh`, `overspeed`, `lights` y `on_time`. Se usan los del servidor: es la lección de no tener dos tablas.
+
+## 2. Nota de la primera pasada: el API llegó a estar caído
 
 A las **05/12/2026**, con la clave de un piloto real, **todos** estos devuelven **`500`** con cuerpo vacío
 y `Content-Type: text/html`:
