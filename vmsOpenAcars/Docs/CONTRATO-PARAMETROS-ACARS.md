@@ -1,0 +1,168 @@
+# Contrato — parámetros del ACARS (`/api/acars/parameters`)
+
+**Para:** equipo de desarrollo de VHOLAR (servidor)
+**De:** vmsOpenACARS
+**Estado:** borrador para revisión, 05/12/2026. **Sin implementar en el cliente.**
+
+---
+
+## 0. Para qué
+
+Hoy la política de puntuación y los umbrales viven **dentro** del cliente. Un cambio como el de Landing
+Rate del 05/12/2026 —cinco números— obliga a recompilar, publicar una versión y que los pilotos
+actualicen. Con este endpoint la aerolínea cambia los números y **todos** los clientes los aplican.
+
+**Lo que este endpoint NO hace**: no reemplaza a TechLog, no crea ni modifica PIREPs, no toca los
+endpoints de telemetría. Es **aditivo y de solo lectura**.
+
+**La autoridad sigue siendo el servidor**, pero con un matiz: el cliente **valida** lo que recibe y, si
+viene incoherente, **usa sus valores de compilación y lo dice**. Un servidor mal configurado no puede
+dejar la puntuación de toda la flota en cero en silencio.
+
+---
+
+## 1. Base y autenticación
+
+- Base: la URL de la instalación (configurable en el cliente, hoy `vms_api_url`). **No** es un servicio
+  central.
+- Ruta: `/api/acars/parameters`.
+- Autenticación: **la misma `x-api-key` del piloto**. Sin clave o inválida → `401`.
+- HTTPS obligatorio, TLS 1.2+. JSON. `Accept: application/json`.
+- El cliente es .NET Framework 4.8; el envoltorio de HTTP debe ser el mismo que ya usa la app.
+
+## 2. `GET /api/acars/parameters`
+
+### 2.1 Respuesta 200
+
+```json
+{
+  "version": "v1",
+  "revision": "2026-12-05.1",
+  "effective_at": "2026-12-05T00:00:00+00:00",
+  "scoring": {
+    "base": 100,
+    "criteria": [
+      {
+        "id": "landing_rate",
+        "max": 40,
+        "positive_is_zero": true,
+        "bands": [
+          { "up_to": 300,  "deduction": 0,  "label": "Smooth" },
+          { "up_to": 400,  "deduction": 5,  "label": "Normal" },
+          { "up_to": 500,  "deduction": 15, "label": "Hard" },
+          { "up_to": 650,  "deduction": 25, "label": "Very Hard" },
+          { "up_to": null, "deduction": 40, "label": "Slam" }
+        ]
+      },
+      {
+        "id": "g_force",
+        "max": 15,
+        "bands": [
+          { "up_to": 1.5, "deduction": 0,  "label": "Smooth" },
+          { "up_to": 1.7, "deduction": 7,  "label": "Normal" },
+          { "up_to": null, "deduction": 15, "label": "Hard" }
+        ]
+      }
+    ],
+    "bonus": [
+      { "id": "single_engine_taxi", "points": 5, "threshold_pct": 50 }
+    ]
+  },
+  "fleet": {
+    "beacon_strobe_shared": ["DH8D"],
+    "spoilerless": ["ATR"]
+  },
+  "timing": {
+    "on_time_departure_minutes": 10,
+    "qnh_tolerance_hpa": 2,
+    "metar_ttl_seconds": 300
+  },
+  "ui": {
+    "osd_duration_seconds": 4,
+    "cabin_announcements": true
+  }
+}
+```
+
+### 2.2 Semántica
+
+| Campo | Notas |
+|---|---|
+| `version` | `"v1"`, **congelado**. Un cambio incompatible saldrá en `/api/acars/v2/parameters`. |
+| `revision` | Cadena opaca. **Va al registro** de cada vuelo para poder explicar una nota después. |
+| `effective_at` | Desde cuándo vale. El cliente no la usa para decidir: informa. |
+| `scoring.base` | Puntos de partida (hoy 100). |
+| `scoring.criteria[].id` | **Clave estable** (`landing_rate`, `g_force`, `bank`, `pitch`, `overspeed`, `lights`, `stabilized`, `qnh`, `std_pressure`, `ivao`, `on_time`, `tdz`, `centreline`, `localizer`, `minimums`, `procedure_speed`, `engine_stab`). |
+| `scoring.criteria[].max` | Deducción máxima del criterio. El cliente **recorta** la suma al `max`. |
+| `scoring.criteria[].bands[].up_to` | **Cota superior, inclusive**, sobre la **magnitud** (valor absoluto con signo según el criterio). `null` = «el resto». |
+| `scoring.criteria[].bands[].deduction` | Puntos a restar en esa banda. |
+| `scoring.criteria[].bands[].label` | Rótulo que el cliente pinta en el log. **Viaja con la banda**, no en otra tabla: es la lección de G-Force (v0.9.74) y Landing Rate (1.0.15), donde puntos y rótulos se desincronizaron. |
+| `scoring.criteria[].positive_is_zero` | **Opcional**, para tasas con signo: si el valor recibido es ≥ 0, la magnitud es 0. Hoy solo `landing_rate`. |
+| `scoring.bonus[]` | Puntos a **sumar** si se cumple el `threshold_pct`. |
+| `fleet.*` | Listas de designadores ICAO **de tipo** (`DH8D`, `ATR`). Comparación exacta en mayúsculas. |
+| `timing.*` | Umbrales con nombre propio, para los casos que no son bandas. |
+
+### 2.3 Los criterios que **no** son bandas
+
+Algunos criterios no se expresan con `up_to`. Se mandan como parámetros con nombre dentro de
+`scoring.criteria[]`, con un campo `params` en vez de `bands`:
+
+```json
+{ "id": "stabilized", "max": 15, "params": {
+    "speed_below_vref_kt": 5, "speed_above_vref_kt": 15,
+    "sink_max_fpm": 1000, "sink_min_fpm": 100,
+    "bank_max_deg": 7, "gear_required": true, "flaps_min_pct": 50 } }
+```
+
+**Decisión pendiente con vosotros**: si preferís que **todo** sea bandas (aunque algunas sean de un solo
+tramo con `up_to: null`), el cliente lo prefiere: es **un solo evaluador** y un solo test.
+
+## 3. Caché y refresco
+
+- `ETag` obligatorio en la respuesta. El cliente manda `If-None-Match`; un **`304`** es la respuesta
+  normal cuando nada cambió.
+- `Cache-Control: max-age=300` como techo sugerido. El cliente **nunca** cachea más de lo que digáis.
+- El cliente consulta **al arrancar** y **antes de prefilar**. Nunca en medio del vuelo: cambiar la
+  política a mitad de un vuelo produciría notas incoherentes.
+- El cliente recuerda `revision` y la pinta en el registro cuando cambia.
+
+## 4. Validación en el cliente (y qué hace si falla)
+
+**El cliente no obedece a ciegas.** Antes de aplicar nada:
+
+| Comprobación | Si falla |
+|---|---|
+| `version` conocida (`v1`) | Usa sus valores y **avisa**: «parámetros en versión desconocida» |
+| Todo `criteria[]` trae `max` ≥ 0 y bandas **ordenadas** y con **un** `up_to: null` al final | Descarta **ese criterio**, conserva el resto |
+| `deduction` ≤ `max` en cada banda | Descarta el criterio |
+| La suma de `max` de todos los criterios > 0 | Si viene **todo a cero**, **rechaza el conjunto entero** |
+| `id` desconocido | Lo **ignora** y lo anota en el registro (campo nuevo, no rompe) |
+
+**Regla dura**: si se rechaza el conjunto, se usan los valores de compilación **y el piloto lo ve** en el
+registro. Nunca aplicar medio conjunto sin decirlo.
+
+## 5. Degradación
+
+- Endpoint caído, `500`, `503`: el cliente **vuela** con sus valores de compilación, como hoy, y lo deja
+  en el registro **una vez** por sesión.
+- `401`: la clave no vale. Igual que TechLog: se pide login de nuevo, no se reintenta.
+- `429`: esperar. No reintentar el mismo arranque.
+- **Sin endpoint no se pierde nada**: el cliente es funcional por sí solo.
+
+## 6. Lo que este endpoint no debe llevar nunca
+
+- **Claves y secretos** de ningún tipo. Ni `vms_api_key`, ni `navdata_api_key`, ni tokens.
+- **URLs de la instalación** ni rutas de máquina: son del piloto.
+- **Intervalos de red** (polling, frecuencia de envío de posiciones): son decisiones de rendimiento, no
+  de aerolínea. Un servidor lento que además dicta cada cuánto late el cliente empeora las dos cosas.
+
+## 7. Preguntas abiertas
+
+1. **¿Perfiles por tipo de avión?** Un ATR y un 777 no se puntúan igual. Lo dejamos como
+   `?aircraft_type=AT72` opcional, y si no viene, el perfil por defecto.
+2. **¿Override por piloto o por flota?** Lo natural es servidor → aerolínea → piloto; el cliente no
+   necesita saberlo, solo recibe el resultado. Pero **la `revision` debe decir cuál se aplicó**.
+3. **¿Quién decide el `max` de cada criterio?** Está en el contrato, pero conviene que la aerolínea sepa
+   que subir `landing_rate.max` a 60 cambia la escala de todas las notas.
+4. **¿Congelamos los `id` ahora?** Sí, por favor: son la clave de todo. Añadir campos no rompe; renombrar
+   un `id` sí.
