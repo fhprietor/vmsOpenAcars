@@ -35,7 +35,7 @@ reemplazada por la **24**, que repite el estado completo con la revision `2026-1
 
 | Punto | Qué necesitamos |
 |---|---|
-| `params` con claves desconocidas | ¿Ignorar y anotar (postura del cliente) o rechazar el criterio? |
-| `id` ausente en el documento | ¿Rechazamos el conjunto entero en vez de mezclar servidor y compilación? |
+| ~~`params` desconocidos~~ | **Cerrado** (servidor 03): se ignoran y se anotan; no se rechaza el criterio |
+| ~~`id` ausente~~ | **Cerrado** (servidor 03): se rechaza el conjunto entero; el servidor exige los 17 |
 | Perfiles por tipo | Sin prisa: superposición sobre el conjunto de la aerolínea |
 | `ETag` al publicar | Ya comprobado por las dos partes con el paso de `.1` a `.2` |

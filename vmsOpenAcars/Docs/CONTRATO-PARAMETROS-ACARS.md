@@ -148,6 +148,31 @@ cambiar el que no era.
 **Regla dura**: si se rechaza el conjunto, se usan los valores de compilación **y el piloto lo ve** en el
 registro. Nunca aplicar medio conjunto sin decirlo.
 
+### 4.1 Las dos reglas de los casos raros (cerradas con VHOLAR, 05/12/2026)
+
+**`params` con claves desconocidas → se ignoran y se anotan.** Y no se rechaza el criterio. Motivo: v1 es
+aditivo, y un parámetro nuevo no puede dejar sin puntuar un criterio a toda la flota que aún no ha
+actualizado el cliente. El validador del servidor ya rechaza claves desconocidas **al guardar**, así que
+una clave rara solo puede venir de un servidor más nuevo: es justo lo que hay que tolerar. Es la misma
+política que con un `id` desconocido. La anotación va sin volcar valores:
+`parámetros: params desconocidos [criterio:clave, …]`.
+
+**Un `id` que falta → se rechaza el conjunto entero.** VHOLAR se compromete a **no omitir nunca** un `id`
+—para desactivar se emite con `max: 0`— y su validador ya **exige los 17**. Aun así, el cliente no acepta
+un conjunto incompleto: aplicar unos criterios del servidor y otros de compilación produce una nota
+mezclada que no se puede explicar en el PIREP, que es exactamente para lo que existe la `revision`.
+
+### 4.2 Orden de validación (el mismo que aplica el servidor)
+
+1. `version` conocida (`v1`). Si no → compilación + aviso.
+2. Están los **17 `id`**. Si falta uno → **rechazo del conjunto**.
+3. `id` desconocido → se ignora y se anota (no invalida).
+4. Cada criterio: `max` numérico ≥ 0; bandas ordenadas con **exactamente un** `up_to: null` al final;
+   `deduction` entre 0 y `max`; `label` no vacío y ≤ 20 caracteres.
+5. `params`: se evalúan las claves conocidas con su tipo; las desconocidas se ignoran y se anotan.
+6. Suma de `max` > 0. Si viene todo a cero → **rechazo del conjunto**.
+7. Cualquier rechazo → compilación y registro `parámetros: rechazados (revision X)`.
+
 ## 5. Degradación
 
 - Endpoint caído, `500`, `503`: el cliente **vuela** con sus valores de compilación, como hoy, y lo deja
