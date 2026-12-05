@@ -98,6 +98,36 @@ namespace vmsOpenAcars.Helpers
             return double.IsNaN(value) ? fallback : (int)Math.Round(value);
         }
 
+        // ─── localizer: los tres umbrales que no son puntos ───────────────────────────────────────
+
+        /// <summary>`localizer.grados_umbral`: desviacion de rumbo que cuenta como apartamiento.</summary>
+        internal static double LocalizerThresholdDeg(double fallback)
+        {
+            AcarsCriterion c = Criterion("localizer");
+            return c?.ParamDouble("grados_umbral") ?? fallback;
+        }
+
+        /// <summary>`localizer.cap`: numero maximo de apartamientos que descuentan.</summary>
+        internal static int LocalizerCap(int fallback)
+        {
+            AcarsCriterion c = Criterion("localizer");
+            double? value = c?.ParamDouble("cap");
+            return value.HasValue ? (int)Math.Round(value.Value) : fallback;
+        }
+
+        /// <summary>`localizer.ils_tolerancia_mhz`: margen para dar el NAV1 por sintonizado en el ILS.</summary>
+        internal static double IlsToleranceMhz(double fallback)
+        {
+            AcarsCriterion c = Criterion("localizer");
+            return c?.ParamDouble("ils_tolerancia_mhz") ?? fallback;
+        }
+
+        /// <summary>`minimums.tolerancia_ft`: banda de la DA antes de marcar la bajada.</summary>
+        internal static double MinimumsToleranceFt(double fallback)
+        {
+            AcarsCriterion c = Criterion("minimums");
+            return c?.ParamDouble("tolerancia_ft") ?? fallback;
+        }
         /// <summary>`minimums`, `std_pressure` e `ivao`: una resta fija si se incumple.</summary>
         internal static int Minimums(bool belowMinimums, int fallback)
         {

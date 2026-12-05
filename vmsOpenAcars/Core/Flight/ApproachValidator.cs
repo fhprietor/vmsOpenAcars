@@ -552,7 +552,7 @@ namespace vmsOpenAcars.Core.Flight
             {
                 _ilsGateChecked = true;
                 double freqDelta = Math.Abs(ctx.Nav1FreqMhz - _expectedIls.FrequencyMhz);
-                if (freqDelta > 0.05)
+                if (freqDelta > ScoringParameters.IlsToleranceMhz(0.05))
                 {
                     OnLog?.Invoke(_("Log_IlsApproachSkipped",
                         $"{ctx.Nav1FreqMhz:F2}", $"{_expectedIls.FrequencyMhz:F2}"), Theme.MainText);
@@ -749,9 +749,9 @@ namespace vmsOpenAcars.Core.Flight
             if (_expectedIls != null && agl < 500 && agl > 50)
             {
                 double hdgDelta = ((ctx.Heading - _expectedIls.Course + 540) % 360) - 180;
-                bool outOfTolerance = Math.Abs(hdgDelta) > 5.0;
+                bool outOfTolerance = Math.Abs(hdgDelta) > ScoringParameters.LocalizerThresholdDeg(5.0);
                 if (_localizerExcursion.Update(DateTime.UtcNow, outOfTolerance)
-                    && LocalizerViolations < 2)
+                    && LocalizerViolations < ScoringParameters.LocalizerCap(2))
                 {
                     LocalizerViolations++;
                     OnLog?.Invoke(_("Log_LocalizerDeviation",
@@ -771,7 +771,7 @@ namespace vmsOpenAcars.Core.Flight
             // diferencia, o sea el escalón de un altímetro de ~10 ft, y no una violación.
             double thresholdElevFt = _expectedIls != null ? _expectedIls.ThresholdElevFt : 0.0;
             if (_daAltitudeFt.HasValue && ctx.AltitudeMsl >= thresholdElevFt
-                && MinimumsTolerance.IsBelowMinimums(ctx.AltitudeMsl, _daAltitudeFt.Value)
+                && MinimumsTolerance.IsBelowMinimums(ctx.AltitudeMsl, _daAltitudeFt.Value, ScoringParameters.MinimumsToleranceFt(MinimumsTolerance.Ft))
                 && !ctx.IsOnGround && !BelowMinimums)
             {
                 BelowMinimums = true;

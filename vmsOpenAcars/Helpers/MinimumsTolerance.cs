@@ -36,5 +36,12 @@ namespace vmsOpenAcars.Helpers
         /// </summary>
         internal static bool IsBelowMinimums(double altitudeMslFt, double daFt)
             => altitudeMslFt < EffectiveDaFt(daFt);
+
+        /// <summary>La DA efectiva con la banda que manda el servidor (`minimums.tolerancia_ft`).</summary>
+        internal static double EffectiveDaFt(double daFt, double toleranceFt) => daFt - toleranceFt;
+
+        /// <summary>Misma pregunta con la banda del servidor. La de compilacion sigue siendo 15 ft.</summary>
+        internal static bool IsBelowMinimums(double altitudeMslFt, double daFt, double toleranceFt)
+            => altitudeMslFt < EffectiveDaFt(daFt, toleranceFt);
     }
 }
