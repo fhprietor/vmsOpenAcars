@@ -3,6 +3,28 @@
 ---
 
 
+## [1.0.17] — 05/12/2026
+
+**La beta de los parámetros del servidor se enciende por id de piloto.** El piloto 41 se ofreció a probar
+y no tiene por qué editar un `.config`, así que el interruptor deja de ser solo una clave de
+configuración: `AppConfig.AcarsParametersEnabledFor(pilotId)` lo enciende si la aerolínea lo activó
+(`acars_parameters_enabled`) **o** si el `Pilot.Id` está en la lista de pruebas.
+
+- **Lista de pruebas**: `AcarsParametersBetaPilots = "41"` en el código, y la clave
+  `acars_parameters_pilots` del `.config` la **sustituye** para añadir o quitar pilotos sin publicar
+  otra build. Vaciar esa clave apaga la beta sin tocar el binario.
+- **El registro dice por qué está encendido**: `🧪 parámetros del ACARS: prueba piloto (id 41)` antes de
+  la línea con la revisión. Sin eso, un piloto de pruebas no puede distinguir «funciona» de «no se
+  enteró».
+- **Para el resto de pilotos no cambia nada**: sin interruptor global y sin estar en la lista, el cliente
+  no consulta el endpoint y se comporta como la 1.0.16, que se comporta como la 1.0.15.
+- **Es deuda con fecha**: cuando el vuelo de prueba valide que la nota no cambia, la beta se retira y
+  decide solo el interruptor de la aerolínea. Está escrito en el propio `AppConfig`.
+- **Tests**: 1385 (1383 + 2). Los dos nuevos fijan que el 41 lo tiene encendido sin configurar nada y que
+  ningún otro id lo tiene.
+
+---
+
 ## [1.0.16] — 05/12/2026
 
 **La puntuación puede venir del servidor: el ACARS pregunta sus umbrales antes de prefilar.** Los

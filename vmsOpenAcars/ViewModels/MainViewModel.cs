@@ -728,7 +728,15 @@ namespace vmsOpenAcars.ViewModels
         /// </summary>
         internal async Task LoadParametersAsync()
         {
-            if (!AppConfig.AcarsParametersEnabled) return;
+
+            // **El interruptor se decide por piloto**: la aerolínea lo enciende en el `.config`
+            // (`acars_parameters_enabled`) o el piloto está en la lista de pruebas
+            // (`AppConfig.AcarsParametersBetaPilots`, hoy solo el 41). Así un piloto que no sabe
+            // editar el `.config` puede probar esto sin tocar nada.
+            int pilotId = ActivePilot?.Id ?? 0;
+            if (!AppConfig.AcarsParametersEnabledFor(pilotId)) return;
+
+            bool beta = !AppConfig.AcarsParametersEnabled && pilotId > 0;
 
             AcarsParameters parameters = await AcarsParametersService.GetAsync(
                 AppConfig.VmsApiUrl, AppConfig.VmsApiKey).ConfigureAwait(true);
@@ -756,6 +764,9 @@ namespace vmsOpenAcars.ViewModels
 
             foreach (string note in parameters.Notes)
                 OnLog?.Invoke("ℹ️ parámetros: " + note, Theme.SecondaryText);
+
+            if (beta)
+                OnLog?.Invoke("🧪 parámetros del ACARS: prueba piloto (id " + pilotId + ")", Theme.SecondaryText);
 
             OnLog?.Invoke($"✅ parámetros del ACARS {parameters.Revision} " +
                           $"({parameters.Criteria.Count} criterios" +

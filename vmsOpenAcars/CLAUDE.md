@@ -4,7 +4,7 @@
 
 Cliente ACARS de escritorio (Windows Forms, .NET 4.8, C# 7.3) que conecta simuladores de vuelo con aerolíneas virtuales basadas en phpVMS v7. Lee datos del simulador vía FSUIPC/XUIPC y los envía a la API REST de phpVMS.
 
-**Versión actual:** v1.0.16  
+**Versión actual:** v1.0.17  
 **IDE:** Visual Studio 2017 (compilar siempre desde el IDE, nunca desde CLI)
 
 ## Stack
@@ -124,8 +124,11 @@ sesión o de máquina**. Lo que no está en un archivo, no existe.
 **La puntuación puede venir de `GET /api/acars/parameters` (v1)**, publicado por VHOLAR. Los 17 criterios
 y el bonus se leen antes de prefilar (`MainViewModel.LoadParametersAsync`, desde `SetActivePlan`); sin
 documento válido mandan los valores de compilación, que son los de la 1.0.15. **El interruptor
-`acars_parameters_enabled` de `AppConfig` viene APAGADO**: con el `.config` tal cual, la 1.0.16 se
-comporta como la 1.0.15.
+`acars_parameters_enabled` de `AppConfig` viene APAGADO**. **Desde la 1.0.17 el interruptor se decide por
+piloto** (`AcarsParametersEnabledFor(pilotId)`): la clave lo enciende para todos, y la lista
+`AcarsParametersBetaPilots` (`acars_parameters_pilots` en el `.config`, hoy **solo el 41**) lo enciende
+para esos ids sin tocar nada. Es **deuda con fecha**: cuando el vuelo de prueba valide la nota, se retira
+la beta y decide solo la aerolínea.
 
 - **Documento y validación**: `Helpers/AcarsParameters` (léelo, `Parse` + `Validate`, siete pasos).
   `Services/AcarsParametersService` (GET con `ETag`/`If-None-Match`, **304 reutiliza**, caché ≤300 s,
@@ -696,7 +699,7 @@ El índice de archivos está en **`Docs/architecture.md`**.
 
 ## Tests
 
-`vmsOpenACars.Tests/` (proyecto hermano de `vmsOpenAcars`, en la solución). **1383 tests** (1 se omite sola).
+`vmsOpenACars.Tests/` (proyecto hermano de `vmsOpenAcars`, en la solución). **1385 tests** (1 se omite sola).
 **v1.0.10**: el N2 se lee de `0x2008`/`0x2108` (no de `0x2220`/`0x2420`, que son fuel flow del motor 3), las guardas de estabilización son **por motor** y la línea de pista publica cifra y umbral — `EngineStartMonitorTests` (8) y detalle en `Docs/CHANGELOG.md`.
 **v1.0.9**: el tipo del OFP se compara por **notación** (sin guiones ni `F` final de carga: `MD11F` ≡ `MD11`) y la guarda del B77W queda fijada por test — detalle en `Docs/architecture.md`.
 **v1.0.8**: instancia única (`Local\`), escrituras atómicas y SQLite con `busy_timeout`/WAL — detalle en `Docs/architecture.md`.
