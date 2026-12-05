@@ -449,12 +449,21 @@ namespace vmsOpenAcars.Services
         }
 
         // ─── Criterion evaluators ─────────────────────────────────────────────────
+        //
+        // **Desde el 05/12/2026 estos métodos preguntan primero al servidor.** Cada uno pasa su valor de
+        // compilación como respaldo: si el documento de `/api/acars/parameters` llegó y trae ese criterio,
+        // se aplica el del servidor y **el rótulo que manda el servidor**; si no, el de siempre.
+        //
+        // El respaldo no es una segunda tabla escondida: solo actúa cuando NO hay documento válido, y si
+        // el conjunto se rechazó, `ScoringParameters.Note` lo dice en el registro. Tener las dos tablas
+        // vivas a la vez es lo que produjo el bug de G-Force en v0.9.74 y el de Landing Rate en 1.0.15.
 
         /// <summary>
         /// Evaluates the landing vertical speed.
         /// Works with the absolute value — direction is irrelevant.
         /// </summary>
-        private static int CalcLandingRateDeduction(int landingRate) => LandingRateBands.Deduction(landingRate);
+        private static int CalcLandingRateDeduction(int landingRate)
+            => ScoringParameters.Band("landing_rate", landingRate, LandingRateBands.Deduction(landingRate));
 
         /// <summary>
         /// Evaluates G-force at touchdown.
@@ -464,9 +473,10 @@ namespace vmsOpenAcars.Services
         /// sale de la misma tabla.** Hasta v0.9.73 este método tenía su copia (`≤1,5` / `≤1,7` /
         /// `>1,7`) y `TelemetryCoordinator` tenía otra (`<1,3` / `<1,8` / `<2,5`), así que el toque de
         /// **1,72 g** del PIREP `ez9OqzRnYxbnGLR8` se pintó «Normal» y cobró los 15 puntos de la banda
-        /// máxima. Ahora no pueden divergir: hay una sola tabla.
+        /// máxima. Ahora no pueden divergir: una tabla, y si hay documento, la del servidor.
         /// </summary>
-        private static int CalcGForceDeduction(double gForce) => GForceBands.Deduction(gForce);
+        private static int CalcGForceDeduction(double gForce)
+            => ScoringParameters.Band("g_force", gForce, GForceBands.Deduction(gForce));
 
         /// <summary>
         /// Evaluates absolute bank angle at touchdown.
@@ -475,23 +485,23 @@ namespace vmsOpenAcars.Services
         private static int CalcBankDeduction(double bank)
         {
             double abs = Math.Abs(bank);
-            if (abs <= 2.0) return 0;
-            if (abs <= 5.0) return 5;
-            return MaxBankDeduction;
+            int fallback = abs <= 2.0 ? 0 : (abs <= 5.0 ? 5 : MaxBankDeduction);
+            return ScoringParameters.Band("bank", abs, fallback);
         }
 
         /// <summary>
-        /// Evaluates nose pitch at touchdown.
-        /// Ideal: slightly nose-up (+1° to +5°).
-        /// Nose-down landings are the most penalized.
+        /// Evaluates nose pitch at touchdown. **No es monótono**: penaliza cabecear poco y demasiado, así
+        /// que el servidor lo manda con `params` y aquí se delega en `AcarsParamsPolicy.PitchDeduction`.
         /// </summary>
         private static int CalcPitchDeduction(double pitch)
         {
-            if (pitch >= 1.0 && pitch <= 7.0) return 0;    // Ideal nose-up attitude
-            if (pitch < -2.0) return MaxPitchDeduction; // Nose-down — hard on nose gear
-            if (pitch >= -2.0 && pitch < 1.0) return 5;    // Flat or slightly nose-down
-            if (pitch > 8.0) return 5;    // Excessive flare
-            return 0;
+            int fallback;
+            if (pitch >= 1.0 && pitch <= 7.0) fallback = 0;
+            else if (pitch < -2.0) fallback = MaxPitchDeduction;
+            else if (pitch < 1.0) fallback = 5;
+            else fallback = pitch > 8.0 ? 5 : 0;
+
+            return ScoringParameters.Pitch(pitch, fallback);
         }
 
         /// <summary>
@@ -499,9 +509,8 @@ namespace vmsOpenAcars.Services
         /// </summary>
         private static int CalcOverspeedDeduction(int count)
         {
-            if (count == 0) return 0;
-            if (count == 1) return 7;
-            return MaxOverspeedDeduction;
+            int fallback = count == 0 ? 0 : (count == 1 ? 7 : MaxOverspeedDeduction);
+            return ScoringParameters.Band("overspeed", count, fallback);
         }
 
         /// <summary>
@@ -510,28 +519,28 @@ namespace vmsOpenAcars.Services
         /// </summary>
         private static int CalcLightsDeduction(int violations)
         {
-            if (violations == 0) return 0;
-            return Math.Min(violations * 5, MaxLightsDeduction);
+            int fallback = violations == 0 ? 0 : Math.Min(violations * 5, MaxLightsDeduction);
+            return ScoringParameters.Band("lights", violations, fallback);
         }
 
         /// <summary>Each QNH violation deducts 5 pts, capped at MaxQnhDeduction.</summary>
         private static int CalcQnhDeduction(int violations)
         {
-            if (violations == 0) return 0;
-            return Math.Min(violations * 5, MaxQnhDeduction);
+            int fallback = violations == 0 ? 0 : Math.Min(violations * 5, MaxQnhDeduction);
+            return ScoringParameters.Band("qnh", violations, fallback);
         }
 
         private static int CalcCenterlineDeduction(double deviationFt)
         {
-            if (deviationFt <= 10) return 0;
-            if (deviationFt <= 30) return 3;
-            return MaxCenterlineDeduction;
+            int fallback = deviationFt <= 10 ? 0 : (deviationFt <= 30 ? 3 : MaxCenterlineDeduction);
+            return ScoringParameters.Centreline(deviationFt, fallback);
         }
 
         // ─── Rating label ─────────────────────────────────────────────────────────
 
         /// <summary>Returns a human-readable landing quality label based on vertical speed.</summary>
-        private static string GetLandingRating(int landingRate) => LandingRateBands.Label(landingRate);
+        private static string GetLandingRating(int landingRate)
+            => ScoringParameters.Label("landing_rate", landingRate, LandingRateBands.Label(landingRate));
 
         /// <summary>
         /// Resolves the rating label, or "Unknown" when the flight has no captured

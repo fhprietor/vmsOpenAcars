@@ -500,6 +500,7 @@
     <Compile Include="Helpers\LandingRateBands.cs" />
     <Compile Include="Helpers\AcarsParameters.cs" />
     <Compile Include="Helpers\AcarsParamsPolicy.cs" />
+    <Compile Include="Helpers\ScoringParameters.cs" />
     <Compile Include="Services\ApiKeyStore.cs" />
     <Compile Include="Services\AuthService.cs" />
     <Compile Include="Services\TechLogService.cs" />

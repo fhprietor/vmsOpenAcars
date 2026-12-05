@@ -252,6 +252,7 @@
     <Compile Include="TechLogContractTests.cs" />
     <Compile Include="AcarsParametersTests.cs" />
     <Compile Include="AcarsParamsPolicyTests.cs" />
+    <Compile Include="ScoringParametersWiringTests.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
   </ItemGroup>
   <ItemGroup>
