@@ -34,9 +34,13 @@ coincidiendo con `timing.on_time_departure_minutes`.
 
 ## 1. Diferencia real contra lo que el cliente hace hoy
 
-De los 17 criterios, **8 ya coinciden exactamente** con el cliente en 1.0.15 (puntos, umbrales y, donde
-aplica, rótulos): `landing_rate`, `g_force`, `bank`, `pitch`, `stabilized`, `overspeed`, `qnh`,
-`std_pressure`, `ivga`… en total 14 de 17 en valores, y la mitad en forma.
+De los 17 criterios, **16 ya coinciden en valores** con lo que el cliente calcula en 1.0.15: puntos,
+umbrales y, donde aplica, la lógica de tramos. Solo `centreline` difiere.
+
+En **forma**, la mitad ya está: **7 con `bands`** (`landing_rate`, `g_force`, `bank`, `qnh`, `overspeed`,
+`lights`, `on_time`) y **10 con `params`** (`pitch`, `stabilized`, `tdz`, `centreline`, `localizer`,
+`minimums`, `procedure_speed`, `engine_stab`, `std_pressure`, `ivao`). Los 10 con `params` son constantes
+en el cliente y hay que moverlos a su evaluador por `id`.
 
 La única diferencia **de valores** es la que ya habíamos señalado, y ahora está confirmada en el cable:
 
@@ -55,25 +59,6 @@ Las otras diferencias son **de forma, no de valores**, y las asumimos nosotros a
   cada uno a su evaluador por `id`.
 - Los **rótulos** de banda (`Smooth`, `Wing low`, `Excessive`…) son nuevos para el cliente en `bank`,
   `qnh`, `overspeed`, `lights` y `on_time`. Se usan los del servidor: es la lección de no tener dos tablas.
-
-## 2. Nota de la primera pasada: el API llegó a estar caído
-
-A las **05/12/2026**, con la clave de un piloto real, **todos** estos devuelven **`500`** con cuerpo vacío
-y `Content-Type: text/html`:
-
-```
-GET /api/user                        -> 500
-GET /api/user/bids                   -> 500
-GET /api/techlog/aircraft/4          -> 500
-GET /api/acars/parameters            -> 500
-```
-
-No es el endpoint nuevo: es el API entero. **No hemos podido leer el documento** ni la `ETag`, así que
-todo lo que sigue está respondido **contra el contrato**, no contra el cable. Cuando el servicio vuelva,
-hacemos la pasada de verificación y os mandamos el diff real.
-
-Un `500` en `/api/user` con vuestro propio cliente en producción es lo que primero hay que mirar; puede
-que el despliegue de parámetros haya dejado algo a medias.
 
 ## 2. Estado que confirmamos
 
@@ -168,9 +153,10 @@ Y una decisión de diseño que nos imponemos: **el cliente no guardará copia si
 servidor manda scoring, son los del servidor; si el conjunto se rechaza, se usan los de compilación **y se
 dice en el registro**. Una tabla que se cree autoridad sin serlo es la que se desincroniza.
 
-## 7. Cómo lo probaremos en cuanto el API vuelva (§8)
+## 7. Lo que queda por comprobar cuando publiquéis una revisión
 
-Además del `curl` y el `304`, comprobaremos cuatro cosas que solo se ven con el documento delante:
+El `304`, el `ETag` y la validación del documento **ya están comprobados** (§0). Quedan cuatro cosas que
+solo se ven cuando publiquéis una revisión nueva:
 
 - Que la **`ETag` cambia** al publicar una revisión y **no** al consultar.
 - Que un **criterio desactivado** llega con `max: 0` y deducciones a `0`, no ausente.
@@ -192,4 +178,32 @@ Además del `curl` y el `304`, comprobaremos cuatro cosas que solo se ven con el
 | §5 `oil_min_c: 40` | Vale, con `OIL s/d` documentado |
 | §6.1 perfiles | Superposición sobre el de la aerolínea |
 | §7 cliente | Scoring primero; sin copia silenciosa |
-| §1 API caído | **Bloquea la verificación**; avisad cuando vuelva |
+| §0 API | Restablecido y **verificado**: 200, 304, 401 y documento válido |
+
+---
+
+## Apéndice — la primera pasada, para el registro
+
+### El API llegó a estar caído (05/12/2026, primera pasada)
+
+A las **05/12/2026**, con la clave de un piloto real, **todos** estos devuelven **`500`** con cuerpo vacío
+y `Content-Type: text/html`:
+
+```
+GET /api/user                        -> 500
+GET /api/user/bids                   -> 500
+GET /api/techlog/aircraft/4          -> 500
+GET /api/acars/parameters            -> 500
+```
+
+No es el endpoint nuevo: es el API entero. **No hemos podido leer el documento** ni la `ETag`, así que
+todo lo que sigue está respondido **contra el contrato**, no contra el cable. Cuando el servicio vuelva,
+hacemos la pasada de verificación y os mandamos el diff real.
+
+Un `500` en `/api/user` con vuestro propio cliente en producción es lo que primero hay que mirar; puede
+que el despliegue de parámetros haya dejado algo a medias.
+
+
+
+Se deja aquí como registro: el 500 era del API entero, no del endpoint. Cuando el servicio volvió,
+la verificación del §0 salió limpia.
