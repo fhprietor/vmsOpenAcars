@@ -75,6 +75,10 @@ namespace vmsOpenAcars.Core.Flight
                     {
                         var std = DateTimeOffset.FromUnixTimeSeconds(_activePlan.ScheduledOutTime).UtcDateTime;
                         double deltaMins = (_timer.ServerBlockOffTime - std).TotalMinutes;
+                        // La **magnitud** del criterio `on_time` del servidor: los minutos de desvío,
+                        // en valor absoluto. Se guarda siempre —también cuando está dentro de la
+                        // tolerancia— porque la banda que decide es la suya, no el 10 del cliente.
+                        _pen.DepartureDelayMinutes = Math.Abs(deltaMins);
                         if (Math.Abs(deltaMins) > 10)
                         {
                             _pen.DepartedLate = true;
@@ -226,6 +230,11 @@ namespace vmsOpenAcars.Core.Flight
             _approachValidator.SetResumedPenalties(overspeed, lights, stabilized, qnh, localizer, belowMins);
             _pen.IsOfflineFlight        = offline;
             _pen.DepartedLate           = late;
+            // El checkpoint guarda el bool, no los minutos. Si la salida ya constaba como tardía se
+            // deja un minuto por encima del umbral del cliente para que la banda del servidor siga
+            // cobrando lo que ya estaba cobrado; con la magnitud real perdida, es lo mejor que se
+            // puede afirmar sin inventar una cifra.
+            _pen.DepartureDelayMinutes  = late ? 11.0 : 0.0;
             _pen.ProcedureSpdViolations = procSpd;
         }
 
@@ -395,9 +404,13 @@ namespace vmsOpenAcars.Core.Flight
             LightsViolations             = _approachValidator.LightsViolationCount,
             StabilizedApproachDeductions = _approachValidator.StabilizedDeductions,
             QnhViolations                = _approachValidator.QnhViolations,
+            // La magnitud que mide el criterio `qnh` del servidor (Δ hPa), no el contador.
+            QnhMaxDeltaHpa               = _approachValidator.QnhMaxDeltaHpa,
             StdPressureViolation         = _approachValidator.StdPressureViolation,
             WasOfflineFlight             = _pen.IsOfflineFlight,
             DepartedLate                 = _pen.DepartedLate,
+            // Y la de `on_time`: los minutos de desvío, que deciden la banda.
+            DepartureDelayMinutes        = _pen.DepartureDelayMinutes,
             TouchdownDistanceFt          = _td.DistanceFt,
             CenterlineDeviationFt        = _td.CenterlineDeviationFt,
             RunwayName                   = _td.RunwayName,

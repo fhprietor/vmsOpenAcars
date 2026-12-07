@@ -3,6 +3,49 @@
 ---
 
 
+## [1.0.19] — 07/12/2026
+
+**Cinco criterios del documento del servidor estaban mal enganchados, y uno de ellos cobraba a todo el
+mundo.** El primer vuelo con la política encendida para la flota entera (PIREP `EqmeaAlOvVO2zmnB`,
+B738, SKBG→SKCC, `vmsOpenACars/1.0.18`) trajo el registro literal
+`−5 pts: Lights Compliance (0 violation(s))`: **cinco puntos por cero infracciones**.
+
+- **`lights`, causa raíz**: la tabla del documento no tiene banda de cero —la primera es
+  `up_to: 1 → 5`, al contrario que `overspeed`, que sí publica `up_to: 0 → 0`— y el evaluador devuelve
+  la primera banda que **contiene** la magnitud, que con 0 es esa. El criterio cuenta infracciones: a
+  cero está cumplido. Se corta en el cliente (`if (violations <= 0) return 0`) y **se ha pedido a
+  VHOLAR la banda `up_to: 0`**, igual que la de `overspeed`. Afectaba a **todo vuelo limpio** desde
+  que la política está encendida.
+- **`qnh`, magnitud equivocada**: sus bandas son «dentro de 2 hPa → 0» y «fuera → 5», o sea que la
+  magnitud es el **Δ en hPa**; el cliente le pasaba el **número de comprobaciones falladas**, así que
+  1 y 2 infracciones caían en la banda de cero y **un QNH equivocado no costaba nada**. Ahora
+  `ApproachValidator` acumula el mayor Δ (`QnhMaxDeltaHpa`) y el scoring lo usa; el respaldo sin
+  documento sigue cobrando 5 por comprobación hasta 10.
+- **`on_time`, `std_pressure` e `ivao` no estaban cableados**: se puntuaban con las constantes del
+  cliente (5/5/5) aunque el documento publica su tolerancia y su resta. Ahora `on_time` usa la banda
+  sobre los **minutos de desvío** (`DepartureDelayMinutes`, nuevo) y las otras dos su `resta`. Hoy los
+  valores coinciden con los de compilación: el enganche se nota el día que la aerolínea los cambie.
+- **`minimums.resta` tampoco**: la tolerancia de la DA sí venía del servidor desde la 1.0.16, pero los
+  puntos eran una constante. Ahora también.
+- **Lo que NO cambia**: el reparto de alabeo por clase, la ventana del localizador y los puntos por
+  desviación siguen siendo del cliente porque el contrato no los publica.
+- **Verificado el 07/12/2026 contra la revisión `2026-12-07.1`** (VHOLAR, `effective_at`
+  02:11Z): **`lights` ya trae la banda `up_to: 0 → 0`** que pedimos, y **`qnh` sigue igual**
+  (`≤2 → 0`, `>2 → 5`, con un `max: 10` que sus bandas todavía no alcanzan). El resto del documento es
+  idéntico: mismo `version`, mismos 17 `id`, mismo bonus, `fleet`, `timing` y `ui`. La fixture de los
+  tests pasa a ser el cuerpo literal de esa revisión
+  (`Fixtures/acars-parameters-2026-12-07.json`), y el test de luces conserva un caso con la tabla
+  **sin** banda de cero para probar que la guarda del cliente no dependía del arreglo del servidor.
+- **Verificado en vuelo lo de la 1.0.18**: el umbral del descenso se publica ya **negativo**
+  (`effective threshold -1050 fpm`) y la pista se resuelve —`RWY 16 | TD: 1352 ft from threshold`, y en
+  la base `runway_length_ft 7362`, `tch_ft 70.5`, `glide_slope_deg 3.0`— frente a los tres vuelos
+  anteriores, que llegaron con la Capa 2 entera a `null`.
+- Tests: 1393 (1388 + 5), uno por enganche, con la fixture del cable y sustituciones deliberadas para
+  que se note si el servidor manda.
+
+---
+
+
 ## [1.0.18] — 06/12/2026
 
 **Los parámetros del ACARS desde el servidor pasan a ser la política de toda la flota.** Se retira la

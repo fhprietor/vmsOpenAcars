@@ -17,7 +17,7 @@ namespace vmsOpenAcars.Tests
         [ClassInitialize]
         public static void Load(TestContext context)
         {
-            string path = Path.Combine("Fixtures", "acars-parameters-2026-12-05.json");
+            string path = Path.Combine("Fixtures", "acars-parameters-2026-12-07.json");
             Assert.IsTrue(File.Exists(path), "falta la fixture " + path);
             _parameters = AcarsParameters.Parse(File.ReadAllText(path));
             Assert.IsTrue(_parameters.Validate(out var errors), string.Join("; ", errors));

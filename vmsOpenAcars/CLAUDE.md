@@ -4,7 +4,7 @@
 
 Cliente ACARS de escritorio (Windows Forms, .NET 4.8, C# 7.3) que conecta simuladores de vuelo con aerolíneas virtuales basadas en phpVMS v7. Lee datos del simulador vía FSUIPC/XUIPC y los envía a la API REST de phpVMS.
 
-**Versión actual:** v1.0.18  
+**Versión actual:** v1.0.19  
 **IDE:** Visual Studio 2017 (compilar siempre desde el IDE, nunca desde CLI)
 
 ## Stack
@@ -149,7 +149,7 @@ decide el servidor, no una lista en el binario.
   15/20/30°) no se cambia por el `bank_max_deg` único del documento —aplicar 7° a todos endurecería el
   criterio de los ligeros—; y la ventana del `localizer` (500-50 ft AGL) es del cliente porque el
   contrato no la publica.
-- **Fixture real**: `vmsOpenACars.Tests/Fixtures/acars-parameters-2026-12-05.json` es el cuerpo literal
+- **Fixture real**: `vmsOpenACars.Tests/Fixtures/acars-parameters-2026-12-07.json` es el cuerpo literal
   del cable. Los `ScoringParametersWiringTests` **alteran** una banda para probar que el enganche cambia
   la nota (el documento real coincide en valores con el cliente y no distinguiría).
 ## Scoring — `Services/ScoringService.cs`
@@ -163,16 +163,16 @@ decide el servidor, no una lista en el binario.
 | Bank Angle | 10 | ≤2°=0, ≤5°=5, >5°=10 |
 | Pitch Angle | 10 | 1°–7°=0; <−2°=10; −2°–1°=5; >8°=5 |
 | Overspeed | 15 | 0=0, 1=7, ≥2=15 |
-| Lights Compliance | 10 | 5 pts/violación cap 10; Beacon exempto en `BeaconStrobeSharedAircraft` (DH8D) |
+| Lights Compliance | 10 | 5 pts/violación cap 10; Beacon exempto en `BeaconStrobeSharedAircraft` (DH8D). **0 infracciones = 0**: el cliente lo corta aunque la tabla no traiga banda de cero —la 2026-12-05.2 no la traía y la 2026-12-07.1 sí, a petición nuestra (v1.0.19)— |
 | Stabilized Approach 1000 ft | 15 | **speed fuera de la ventana = −5**: con el **Vref del plan** (`metrics.vref_kt`, del TLR de SimBrief) la ventana es **`[Vref − 5, Vref + 15]`** desde v0.9.71 (`Helpers/ApproachSpeedWindow`, dependiente del peso); **sin Vref** (plan sin TLR, vuelo retomado) manda la tabla por tipo —140–185 en wide-body—. VS<−1000=−5, VS>−100=−5, bank>7°=−3, pitch±límites=−3, gear up=−5, flaps<50%=−4 (**umbral sin mover**; la escala es una sola desde v0.9.70: `Helpers/FlapsScale`, el % del recorrido del mando). **Vapp informativa** en la línea del veredicto (`Vref + clamp(en cara/3, 5, 15)`, v0.9.72): se publica, **no** entra en el criterio. **v0.9.74**: la Vapp nunca baja del Vref de referencia y se marca `(del plan)` cuando el Vref es del plan y no del avión (`ApproachSpeedWindow.VappText`), y con la velocidad **≥ `Vref_plan + 8`** y fuera de ventana **el criterio de velocidad se omite** (`PlanVrefExplainsSpeed`, +8 kt = una configuración de flaps distinta): el lado lento no se relaja |
-| QNH Compliance | 10 | Δ>2 hPa=−5 ×2: salida vs METAR origen; llegada vs QNH (bajo TL) |
-| Standard Pressure | 5 | −5 si no se aplica 1013 al cruzar la TA (`StdPressureViolation`) |
-| IVAO Offline | 5 | −5 si desconectado al iniciar TaxiOut |
-| On-Time Departure | 5 | −5 si Blocks Off difiere >10 min de `sched_out` |
+| QNH Compliance | 10 | **La magnitud es el Δ en hPa** (`QnhMaxDeltaHpa`), no el contador: bandas del servidor ≤2 → 0, >2 → 5. Sin documento, −5 por comprobación hasta 10 (salida vs METAR origen; llegada vs QNH bajo TL) |
+| Standard Pressure | 5 | −5 si no se aplica 1013 al cruzar la TA (`StdPressureViolation`); la resta es `std_pressure.resta` del servidor |
+| IVAO Offline | 5 | −5 si desconectado al iniciar TaxiOut; la resta es `ivao.resta` del servidor |
+| On-Time Departure | 5 | **Bandas del servidor sobre los minutos de desvío** (`DepartureDelayMinutes`, hoy ≤10 → 0, >10 → 5); sin documento manda el >10 min de `sched_out` del cliente |
 | Touchdown Zone | 7 | **v0.9.30, proporcional a la pista** (`Helpers/TouchdownZonePolicy.cs`): 0 si ≤ `max(1.500 ft, 15 % de la pista)` con techo **3.000 ft**; 3 si ≤ `min(3.000 ft, mitad de pista)`; 7 por encima. **Sin dato de longitud → 1.500/2.500.** El techo no se negocia: en pista larga, 3.200 ft siguen siendo 7 |
 | Centreline Deviation | 7 | ≤10 ft=0, ≤30=3, >30=7 — activo si `CenterlineDeviationFt>0` |
 | Localizer Alignment | 5 | ILS not tuned=−3; **una desviación >5° = −1** (`ExcursionCounter`: 0,5 s fuera y re-arma al volver; cap 2). Omitido si NAV1 difiere >0.05 MHz del ILS a 1000 ft |
-| Minimums Compliance | 5 | −5 si `BelowMinimums=true`. Omitido si Localizer fue omitido |
+| Minimums Compliance | 5 | −5 si `BelowMinimums=true` (resta de `minimums.resta`); la tolerancia de la DA también es del servidor. Omitido si Localizer fue omitido |
 | Procedure Speed | 10 | 3 pts/violación de restricción SID/STAR al pasar el fix, cap 10 |
 | Engine Stabilization | 5 | −5 si algún motor en marcha no establecido (aceite/N2) al entrar en pista. **N2 real de `0x2008`/`0x2108`** (`FLOAT64`, +0x08 del bloque); hasta la 1.0.9 se leía `0x2220`/`0x2420`, que son fuel flow del motor 3 y, en un trimotor, daban −5 en cada vuelo (`Lqp1y7MRjlnnEWZb`, N2 de 65.515 % a 13.025.521 %). Guardas **por motor** y la línea de pista publica cifra y umbral |
 | **Single Engine Taxi** | **+5** | ≥50 % del **tiempo** en movimiento con un motor, por fase (salida **o** llegada), **medido por desplazamiento** (`GroundMotion`: la GS del sim publica 4-7 kt con el avión aparcado) y **sin contar el tiempo sin motor en marcha**. El rodaje completo se publica en el log, pero **no relaja nada**: `(a+b)/(w1+w2) ≥ 0,5` con las dos fases por debajo es imposible (`SingleEngineTaxiPolicyTests`) |
@@ -708,7 +708,7 @@ El índice de archivos está en **`Docs/architecture.md`**.
 
 ## Tests
 
-`vmsOpenACars.Tests/` (proyecto hermano de `vmsOpenAcars`, en la solución). **1388 tests** (1 se omite sola).
+`vmsOpenACars.Tests/` (proyecto hermano de `vmsOpenAcars`, en la solución). **1393 tests** (1 se omite sola).
 **v1.0.10**: el N2 se lee de `0x2008`/`0x2108` (no de `0x2220`/`0x2420`, que son fuel flow del motor 3), las guardas de estabilización son **por motor** y la línea de pista publica cifra y umbral — `EngineStartMonitorTests` (8) y detalle en `Docs/CHANGELOG.md`.
 **v1.0.9**: el tipo del OFP se compara por **notación** (sin guiones ni `F` final de carga: `MD11F` ≡ `MD11`) y la guarda del B77W queda fijada por test — detalle en `Docs/architecture.md`.
 **v1.0.8**: instancia única (`Local\`), escrituras atómicas y SQLite con `busy_timeout`/WAL — detalle en `Docs/architecture.md`.

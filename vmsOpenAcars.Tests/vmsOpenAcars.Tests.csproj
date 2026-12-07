@@ -263,7 +263,7 @@
     <Content Include="Fixtures\route-airspace-2026-11-16.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
-  <Content Include="Fixtures\acars-parameters-2026-12-05.json">
+  <Content Include="Fixtures\acars-parameters-2026-12-07.json">
     <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
   </Content>
     <!-- Taxiways reales de SKBO para el caso G74 -> A3 de 14L (TaxiRouteCaseTests). -->

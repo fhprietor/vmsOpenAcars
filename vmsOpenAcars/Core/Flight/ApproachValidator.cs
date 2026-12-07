@@ -104,6 +104,14 @@ namespace vmsOpenAcars.Core.Flight
         public int  StabilizedDeductions    { get; private set; }
         public int  LocalizerViolations     { get; private set; }
         public int  QnhViolations           { get; private set; }
+
+        /// <summary>
+        /// **El mayor Δ en hPa de las comprobaciones de QNH** (salida y llegada). Es la magnitud que
+        /// mide el criterio `qnh` del servidor —sus bandas son «dentro de 2 hPa / fuera», no un
+        /// contador de infracciones—, y sin ella el cliente le pasaba el número de fallos y el
+        /// documento perdonaba 1 y 2 infracciones. `0` = no hubo desviación o no se pudo comprobar.
+        /// </summary>
+        public double QnhMaxDeltaHpa       { get; private set; }
         public bool BelowMinimums           { get; private set; }
         public bool IlsTunedCorrectly       { get; private set; } = true;
         // Independiente de QnhViolations: el QNH de salida/llegada y la aplicación de
@@ -355,6 +363,7 @@ namespace vmsOpenAcars.Core.Flight
             LightsViolationCount  = 0;
             StabilizedDeductions  = 0;
             QnhViolations         = 0;
+            QnhMaxDeltaHpa        = 0;
             StdPressureViolation  = false;
             _wasOverspeed               = false;
             _lightsViolationActive      = false;
@@ -384,6 +393,12 @@ namespace vmsOpenAcars.Core.Flight
             LightsViolationCount  = lights;
             StabilizedDeductions  = stabilized;
             QnhViolations         = qnh;
+            // **El checkpoint de reanudación lleva el contador, no la magnitud.** Sin esto, un vuelo
+            // retomado con una infracción de QNH ya cobrada llegaría al scoring con Δ = 0, caería en la
+            // banda «dentro de tolerancia» del servidor y **se perdonaría lo que ya estaba cobrado**.
+            // Se deja un pelo por encima de la tolerancia del cliente (2 hPa): la magnitud real se
+            // perdió, pero el hecho de que hubo infracción no.
+            QnhMaxDeltaHpa        = qnh > 0 ? 2.01 : 0;
             LocalizerViolations   = localizer;
             BelowMinimums         = belowMins;
         }
@@ -825,6 +840,7 @@ namespace vmsOpenAcars.Core.Flight
             }
             else
             {
+                if (diff > QnhMaxDeltaHpa) QnhMaxDeltaHpa = diff;
                 QnhViolations++;
                 OnLog?.Invoke(_("Log_QnhPenalty", label), Theme.Warning);
                 OnOsdMessage?.Invoke("PENALTY  QNH  −5 PTS", OsdSeverity.Warning);
@@ -896,6 +912,7 @@ namespace vmsOpenAcars.Core.Flight
 
             if (diff > 2.0)
             {
+                if (diff > QnhMaxDeltaHpa) QnhMaxDeltaHpa = diff;
                 QnhViolations++;
                 OnLog?.Invoke(_("Log_QnhFinalPenalty", label), Theme.Warning);
                 OnOsdMessage?.Invoke("PENALTY  QNH ARRIVAL  −5 PTS", OsdSeverity.Warning);

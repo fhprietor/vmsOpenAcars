@@ -99,6 +99,18 @@ namespace vmsOpenAcars.Models
         public int QnhViolations { get; set; }
 
         /// <summary>
+        /// **La magnitud que mide el criterio `qnh` del servidor: el mayor Δ en hPa**, no el número de
+        /// comprobaciones falladas. Sus bandas son `up_to: 2 → 0` y `up_to: null → 5`, o sea
+        /// «dentro de tolerancia / fuera»; pasarle el contador (0, 1, 2) hacía que 1 y 2
+        /// infracciones cayeran en la banda de cero y **no costaran nada**.
+        ///
+        /// `0` = no hubo desviación (o no se pudo comprobar). Un vuelo **retomado** no trae la
+        /// magnitud en el checkpoint, solo el contador: `ApproachValidator` la deja en la tolerancia
+        /// + un pelo cuando el contador dice que hubo infracción, para no perdonar lo ya cobrado.
+        /// </summary>
+        public double QnhMaxDeltaHpa { get; set; }
+
+        /// <summary>
         /// True if the standard-pressure (QNH 1013) setting was not applied when crossing
         /// the transition altitude in the climb. Independent of the departure/arrival QNH
         /// checks and scored as its own criterion.
@@ -116,6 +128,14 @@ namespace vmsOpenAcars.Models
         /// departure time (sched_out from SimBrief). Results in a fixed -5 pt deduction.
         /// </summary>
         public bool DepartedLate { get; set; }
+
+        /// <summary>
+        /// **Minutos de desvío respecto a la salida programada, en valor absoluto.** Es la magnitud
+        /// del criterio `on_time` del servidor, cuyas bandas son `up_to: 10 → 0` y
+        /// `up_to: null → 5`: la tolerancia y los puntos los decide la aerolínea, no una constante
+        /// del cliente. `0` = sin dato (plan sin `sched_out`) o salida puntual.
+        /// </summary>
+        public double DepartureDelayMinutes { get; set; }
 
         // ─── NavMap runway data (optional — populated when LNM DB is configured) ──
 
@@ -213,9 +233,11 @@ public bool BelowMinimums { get; set; }
             LightsViolations = 0;
             StabilizedApproachDeductions = 0;
             QnhViolations = 0;
+            QnhMaxDeltaHpa = 0;
             StdPressureViolation = false;
             WasOfflineFlight = false;
             DepartedLate = false;
+            DepartureDelayMinutes = 0;
             TouchdownDistanceFt = 0;
             CenterlineDeviationFt = 0;
             RunwayName = null;

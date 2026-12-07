@@ -245,13 +245,15 @@ namespace vmsOpenAcars.Services
             }
 
             // ── QNH Compliance ───────────────────────────────────────────────────
-            int qnhDeduction = CalcQnhDeduction(data.QnhViolations);
+            int qnhDeduction = CalcQnhDeduction(data.QnhMaxDeltaHpa, data.QnhViolations);
             if (qnhDeduction > 0)
             {
                 result.Deductions.Add(new ScoringDeduction
                 {
                     Criterion = "QNH Compliance",
-                    Reason = $"{data.QnhViolations} violation(s)",
+                    Reason = data.QnhMaxDeltaHpa > 0
+                        ? $"Δ{data.QnhMaxDeltaHpa:F0} hPa ({data.QnhViolations} check(s) outside tolerance)"
+                        : $"{data.QnhViolations} violation(s)",
                     PointsDeducted = qnhDeduction
                 });
                 totalDeduction += qnhDeduction;
@@ -264,13 +266,15 @@ namespace vmsOpenAcars.Services
             // mismo contador (con tope compartido), enmascarando la penalización real.
             if (data.StdPressureViolation)
             {
+                // `std_pressure.resta` del documento; sin documento, 5.
+                int stdDeduction = ScoringParameters.Flat("std_pressure", data.StdPressureViolation, StdPressureDeduction);
                 result.Deductions.Add(new ScoringDeduction
                 {
                     Criterion      = "Standard Pressure",
                     Reason         = "1013 hPa not set at transition altitude",
-                    PointsDeducted = StdPressureDeduction
+                    PointsDeducted = stdDeduction
                 });
-                totalDeduction += StdPressureDeduction;
+                totalDeduction += stdDeduction;
             }
 
             // ── Touchdown Zone ───────────────────────────────────────────────────
@@ -347,37 +351,51 @@ namespace vmsOpenAcars.Services
             // ── Minimums Compliance ──────────────────────────────────────────────
             if (data.BelowMinimums)
             {
+                // La resta la decide el documento (`minimums.resta`); sin documento, la de siempre.
+                int minimaDeduction = ScoringParameters.Minimums(data.BelowMinimums, MinimumsBustDeduction);
                 result.Deductions.Add(new ScoringDeduction
                 {
                     Criterion      = "Minimums Compliance",
                     Reason         = "descended below DA/DH without landing",
-                    PointsDeducted = MinimumsBustDeduction
+                    PointsDeducted = minimaDeduction
                 });
-                totalDeduction += MinimumsBustDeduction;
+                totalDeduction += minimaDeduction;
             }
 
             // ── IVAO Offline ─────────────────────────────────────────────────────
             if (data.WasOfflineFlight)
             {
+                // `ivao.resta` del documento; sin documento, 5.
+                int offlineDeduction = ScoringParameters.Flat("ivao", data.WasOfflineFlight, OfflineFlightDeduction);
                 result.Deductions.Add(new ScoringDeduction
                 {
                     Criterion = "IVAO Presence",
                     Reason    = "not connected to IVAO at TaxiOut",
-                    PointsDeducted = OfflineFlightDeduction
+                    PointsDeducted = offlineDeduction
                 });
-                totalDeduction += OfflineFlightDeduction;
+                totalDeduction += offlineDeduction;
             }
 
             // ── On-Time Departure ────────────────────────────────────────────────
-            if (data.DepartedLate)
+            // **La tolerancia y los puntos los pone el documento**, no el 10/5 de compilación: sus
+            // bandas son `up_to: 10 → 0` y `up_to: null → 5`, y la magnitud son los minutos de
+            // desvío. Sin documento manda el bool del cliente (`DepartedLate`), que es quien decide
+            // el aviso del registro.
+            int onTimeDeduction = ScoringParameters.Band(
+                "on_time",
+                data.DepartureDelayMinutes,
+                data.DepartedLate ? LateDepartureDeduction : 0);
+            if (onTimeDeduction > 0)
             {
                 result.Deductions.Add(new ScoringDeduction
                 {
                     Criterion      = "On-Time Departure",
-                    Reason         = "departed more than 10 min from schedule",
-                    PointsDeducted = LateDepartureDeduction
+                    Reason         = data.DepartureDelayMinutes > 0
+                        ? $"departed {data.DepartureDelayMinutes:F0} min from schedule"
+                        : "departed more than 10 min from schedule",
+                    PointsDeducted = onTimeDeduction
                 });
-                totalDeduction += LateDepartureDeduction;
+                totalDeduction += onTimeDeduction;
             }
 
             // ── Procedure Speed Restrictions ─────────────────────────────────────
@@ -520,15 +538,31 @@ namespace vmsOpenAcars.Services
         /// </summary>
         private static int CalcLightsDeduction(int violations)
         {
-            int fallback = violations == 0 ? 0 : Math.Min(violations * 5, MaxLightsDeduction);
+            // **Cero infracciones no se pregunta al servidor.** La tabla `lights` del documento v1 no
+            // trae banda de cero —la primera es `up_to: 1 → 5`, al contrario que `overspeed`, que sí
+            // la tiene—, y el evaluador devuelve la primera banda que contiene la magnitud: con 0 eso
+            // son 5 puntos. Medido en el PIREP `EqmeaAlOvVO2zmnB` (B738, SKBG→SKCC, v1.0.18):
+            // «−5 pts: Lights Compliance (0 violation(s))», el día que la política del servidor se
+            // encendió para toda la flota. El criterio cuenta infracciones: a cero está cumplido, y
+            // eso no es una política que quepa cambiar sin cambiar el significado del criterio.
+            // Pedida a VHOLAR la banda `up_to: 0` igual que la de `overspeed`.
+            if (violations <= 0) return 0;
+
+            int fallback = Math.Min(violations * 5, MaxLightsDeduction);
             return ScoringParameters.Band("lights", violations, fallback);
         }
 
-        /// <summary>Each QNH violation deducts 5 pts, capped at MaxQnhDeduction.</summary>
-        private static int CalcQnhDeduction(int violations)
+        /// <summary>
+        /// **La magnitud de `qnh` es el Δ en hPa**, no el número de comprobaciones. Las bandas del
+        /// documento son «dentro de 2 hPa → 0» y «fuera → 5», así que pasarle el contador (como hacía
+        /// la 1.0.16–1.0.18) metía 1 y 2 infracciones en la banda de cero y **las perdonaba**: un
+        /// QNH equivocado no costaba nada. Sin documento manda el respaldo de compilación, que sigue
+        /// cobrando 5 por comprobación fallida hasta 10.
+        /// </summary>
+        private static int CalcQnhDeduction(double maxDeltaHpa, int violations)
         {
             int fallback = violations == 0 ? 0 : Math.Min(violations * 5, MaxQnhDeduction);
-            return ScoringParameters.Band("qnh", violations, fallback);
+            return ScoringParameters.Band("qnh", maxDeltaHpa, fallback);
         }
 
         private static int CalcCenterlineDeduction(double deviationFt)

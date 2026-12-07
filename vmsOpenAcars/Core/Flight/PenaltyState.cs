@@ -5,6 +5,10 @@ namespace vmsOpenAcars.Core.Flight
         public int  QnhViolations;
         public bool IsOfflineFlight;
         public bool DepartedLate;
+        // Minutos de desvío (valor absoluto) respecto a la salida programada. Es la **magnitud** del
+        // criterio `on_time` del servidor, que decide tolerancia y puntos; `DepartedLate` solo marca
+        // si superó la tolerancia del cliente.
+        public double DepartureDelayMinutes;
         public int  ProcedureSpdViolations;
         public bool SingleEngineTaxiDetected;
         public bool BothEnginesRunning;
@@ -33,6 +37,7 @@ namespace vmsOpenAcars.Core.Flight
             QnhViolations             = 0;
             IsOfflineFlight           = false;
             DepartedLate              = false;
+            DepartureDelayMinutes     = 0.0;
             ProcedureSpdViolations    = 0;
             SingleEngineTaxiDetected  = false;
             BothEnginesRunning        = false;
