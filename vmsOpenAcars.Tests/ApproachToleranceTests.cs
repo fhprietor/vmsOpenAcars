@@ -83,5 +83,45 @@ namespace vmsOpenAcars.Tests
             Assert.IsTrue(ExcessiveDescentTolerance.IsExcessive(-1051),
                 "un fpm pasado el borde ya es excesivo");
         }
+
+        // ══ Descenso excesivo con el nominal del servidor ═══════════════════════
+        //
+        // La sobrecarga que recibe `stabilized.sink_max_fpm` (v1.0.16) no tenía test, y por eso la
+        // regresión pasó la suite entera: el documento publica el nominal como **magnitud positiva**
+        // (1000) y se comparaba contra +1.050 fpm, así que disparaba siempre. Estos tres tests fijan
+        // la conversión de signo que ahora vive en el helper.
+
+        [TestMethod]
+        public void Los809FpmDelPirepJQZx_NoCuentan()
+        {
+            // El vuelo de prueba de la beta (A320, SKBO→SKAR, v1.0.17): −809 fpm en la compuerta de
+            // 1.000 ft AGL es la senda de 3° de un A320, no una maniobra inestable. Restó 5 puntos.
+            Assert.IsFalse(ExcessiveDescentTolerance.IsExcessive(-809, 1000),
+                "−809 fpm con un nominal de 1.000 es una aproximación normal");
+            Assert.AreEqual(-1050, ExcessiveDescentTolerance.EffectiveThresholdFor(1000),
+                "el umbral que se publica es −1.050 fpm, negativo como la tasa vertical");
+        }
+
+        [TestMethod]
+        public void ConElNominalDelServidor_ElBordeSigueEn1050()
+        {
+            Assert.IsFalse(ExcessiveDescentTolerance.IsExcessive(-1050, 1000),
+                "exactamente −1.050 fpm es el borde: el criterio pide MÁS de 50 fpm");
+            Assert.IsTrue(ExcessiveDescentTolerance.IsExcessive(-1051, 1000),
+                "un fpm pasado el borde ya es excesivo");
+        }
+
+        [TestMethod]
+        public void SiElServidorSubeElNominal_ElUmbralBaja()
+        {
+            // `sink_max_fpm: 1250` en el documento mueve el efectivo a −1.300: lo que antes contaba
+            // deja de contar, y eso es exactamente lo que se pide al leer la política del servidor.
+            Assert.IsFalse(ExcessiveDescentTolerance.IsExcessive(-1200, 1250),
+                "con el nominal en 1.250, −1.200 fpm está dentro de la política");
+            Assert.IsTrue(ExcessiveDescentTolerance.IsExcessive(-1301, 1250),
+                "−1.301 fpm sí pasa el efectivo de −1.300");
+            Assert.AreEqual(-1300, ExcessiveDescentTolerance.EffectiveThresholdFor(1250),
+                "el mensaje publica siempre el efectivo, no el nominal");
+        }
     }
 }

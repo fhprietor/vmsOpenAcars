@@ -4,7 +4,7 @@
 
 Cliente ACARS de escritorio (Windows Forms, .NET 4.8, C# 7.3) que conecta simuladores de vuelo con aerolíneas virtuales basadas en phpVMS v7. Lee datos del simulador vía FSUIPC/XUIPC y los envía a la API REST de phpVMS.
 
-**Versión actual:** v1.0.17  
+**Versión actual:** v1.0.18  
 **IDE:** Visual Studio 2017 (compilar siempre desde el IDE, nunca desde CLI)
 
 ## Stack
@@ -121,14 +121,15 @@ sesión o de máquina**. Lo que no está en un archivo, no existe.
 
 ## Parámetros del ACARS desde el servidor — v1.0.16
 
-**La puntuación puede venir de `GET /api/acars/parameters` (v1)**, publicado por VHOLAR. Los 17 criterios
-y el bonus se leen antes de prefilar (`MainViewModel.LoadParametersAsync`, desde `SetActivePlan`); sin
-documento válido mandan los valores de compilación, que son los de la 1.0.15. **El interruptor
-`acars_parameters_enabled` de `AppConfig` viene APAGADO**. **Desde la 1.0.17 el interruptor se decide por
-piloto** (`AcarsParametersEnabledFor(pilotId)`): la clave lo enciende para todos, y la lista
-`AcarsParametersBetaPilots` (`acars_parameters_pilots` en el `.config`, hoy **solo el 41**) lo enciende
-para esos ids sin tocar nada. Es **deuda con fecha**: cuando el vuelo de prueba valide la nota, se retira
-la beta y decide solo la aerolínea.
+**La puntuación viene de `GET /api/acars/parameters` (v1)**, publicado por VHOLAR, **para toda la flota
+desde la 1.0.18**. Los 17 criterios y el bonus se leen antes de prefilar
+(`MainViewModel.LoadParametersAsync`, desde `SetActivePlan`); sin documento válido mandan los valores de
+compilación, que son los de la 1.0.15. **El interruptor `acars_parameters_enabled` es «ausente =
+encendido»** (`AppConfig.AcarsParametersEnabled`, como `techlog_enabled`): el `.config` del piloto no trae
+la clave y el `Updater` no lo pisa, así que el default del binario es lo que decide; `= false` lo apaga
+para una aerolínea. **La beta por id de piloto se retiró el 06/12/2026** —fuera `AcarsParametersBetaPilots`
+y `AcarsParametersEnabledFor(pilotId)`—: el vuelo `JQZxdGR0vNamkZ9p` validó la nota y la política la
+decide el servidor, no una lista en el binario.
 
 - **Documento y validación**: `Helpers/AcarsParameters` (léelo, `Parse` + `Validate`, siete pasos).
   `Services/AcarsParametersService` (GET con `ETag`/`If-None-Match`, **304 reutiliza**, caché ≤300 s,
@@ -140,6 +141,10 @@ la beta y decide solo la aerolínea.
   (v1 es aditivo); un `id` **que falta rechaza el conjunto entero** (media tabla da una nota que no se
   puede explicar en el PIREP). El orden completo está en `Docs/CONTRATO-PARAMETROS-ACARS.md` §4.2.
 - **La revisión viaja al PIREP** en el `notes` (`| Parámetros 2026-12-05.2`) y al registro al cargar.
+- **El documento publica magnitudes, no tasas**: `sink_max_fpm: 1000` es «hasta 1.000 fpm de
+  hundimiento» y la tasa del simulador es negativa al descender. La conversión vive en
+  `ExcessiveDescentTolerance.IsExcessive(vs, nominal)`, nunca en el llamador. En la 1.0.16–1.0.17 se
+  pasó sin convertir y restaba **5 puntos en todos los vuelos** (PIREP `JQZxdGR0vNamkZ9p`, −809 fpm).
 - **Lo que NO se sustituye, y por qué**: el reparto de **alabeo por clase** (`StabilizedApproachGate`,
   15/20/30°) no se cambia por el `bank_max_deg` único del documento —aplicar 7° a todos endurecería el
   criterio de los ligeros—; y la ventana del `localizer` (500-50 ft AGL) es del cliente porque el
@@ -510,7 +515,11 @@ valor en tierra distinto de 0 es una medida y se conserva. phpVMS corrigió su f
 **La pista se resuelve en el primer contacto (v0.9.76)**: `LookupRunwayData` usa
 `TouchdownLat`/`TouchdownLon`/`TouchdownHeadingDeg` del `TouchdownState`, no la posición del evento de
 FSUIPC, que puede llegar **después de la rodadura** (33 s en `nELjXrV8mvZg2PZK`, ya pasado el extremo
-de la 35) y dejaba a null umbral, extremo, TCH y senda. Y la muestra del cierre
+de la 35) y dejaba a null umbral, extremo, TCH y senda. **Pero hasta la 1.0.17 esa sustitución copiaba
+ceros**: `DetectEvents()` corre **antes** de `EmitRawData()`, así que la captura aún no existe y la
+geometría salía `null` en **todos** los vuelos (3/3 medidos el 06/12/2026, con «heading 0°» en el
+registro). Desde la 1.0.18 solo sustituye **si hay captura**, y sin pista `touchdown_dist_ft` viaja
+`null`, no `0`. Y la muestra del cierre
 **`stopped:on-ground` sí se guarda** (la única excepción a «la muestra del cierre no entra»), para que
 la traza tenga `on_ground = true` y el toque real; `stopped:post-touchdown` sigue sin guardarla.
 
@@ -699,7 +708,7 @@ El índice de archivos está en **`Docs/architecture.md`**.
 
 ## Tests
 
-`vmsOpenACars.Tests/` (proyecto hermano de `vmsOpenAcars`, en la solución). **1385 tests** (1 se omite sola).
+`vmsOpenACars.Tests/` (proyecto hermano de `vmsOpenAcars`, en la solución). **1388 tests** (1 se omite sola).
 **v1.0.10**: el N2 se lee de `0x2008`/`0x2108` (no de `0x2220`/`0x2420`, que son fuel flow del motor 3), las guardas de estabilización son **por motor** y la línea de pista publica cifra y umbral — `EngineStartMonitorTests` (8) y detalle en `Docs/CHANGELOG.md`.
 **v1.0.9**: el tipo del OFP se compara por **notación** (sin guiones ni `F` final de carga: `MD11F` ≡ `MD11`) y la guarda del B77W queda fijada por test — detalle en `Docs/architecture.md`.
 **v1.0.8**: instancia única (`Local\`), escrituras atómicas y SQLite con `busy_timeout`/WAL — detalle en `Docs/architecture.md`.

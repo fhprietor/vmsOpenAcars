@@ -320,6 +320,29 @@ namespace vmsOpenAcars.Tests
         }
 
         [TestMethod]
+        public void SinPistaResuelta_LaDistanciaDeTomaEsUnHuecoNoUnCero()
+        {
+            // Los tres vuelos medidos el 06/12/2026 (`JQZxdGR0vNamkZ9p`, `x4bm4zvZLN45jOPL`,
+            // `aXe8zaopRMv5x6bn`) llegaron con **toda** la geometría de pista a null y con
+            // `touchdown_dist_ft = 0`. Ese 0 no era una medida: `TouchdownState.DistanceFt`
+            // devuelve 0 cuando `_geometry` es null. phpVMS lo leía como «tocó en el umbral» y
+            // avisaba de que no podía situar el eje.
+            //
+            // La pista **sigue viajando** por su nombre (viene de la aproximación, no del toque):
+            // lo que deja de afirmarse es una distancia que nadie midió.
+            var r = Vuelo44();
+            r.RunwayLengthFt    = null;
+            r.OffsetThresholdFt = null;
+
+            var m = LandingUploadPayload.Build(r, Traza(), Version).metrics;
+
+            Assert.IsNull(m.touchdown_dist_ft, "sin pista no hay contra qué medir la distancia de toma");
+            Assert.IsNull(m.runway_length_ft);
+            Assert.IsNull(m.offset_threshold_ft);
+            Assert.AreEqual("17", m.runway_name, "la pista conocida por la aproximación no se pierde");
+        }
+
+        [TestMethod]
         public void ElJsonLlevaLosNullEscritos_NoLosOmite()
         {
             // Es lo que phpVMS pidió expresamente: un campo sin dato tiene que **llegar** como null.

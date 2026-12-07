@@ -118,6 +118,12 @@ namespace vmsOpenAcars.Helpers
 
             bool touchdownCaptured = record.LandingRateFpm != Services.ScoringService.NoLandingData;
 
+            // **¿Se resolvió la pista?** El `0` de `TouchdownState.DistanceFt` significa dos cosas
+            // distintas: «tocó justo en el umbral» y «no hay geometría» (`_geometry == null`). El
+            // contrato no tiene un booleano para eso, pero la longitud y el umbral desplazado salen
+            // de la **misma** pista de NavData y llegan juntos, así que su ausencia es la señal.
+            bool runwayResolved = record.RunwayLengthFt.HasValue || record.OffsetThresholdFt.HasValue;
+
             // Los cuatro datos que solo existen si el avión llegó a tocar. Se resuelven antes de
             // componer el objeto para que la regla se lea de un tirón y no dentro de un ternario.
             int?    landingRate  = null;
@@ -146,8 +152,12 @@ namespace vmsOpenAcars.Helpers
                 // `> 0` porque la puntuación omite el criterio de G «si dato = 0»: en este modelo un
                 // 0 no es una medida de G, es que no hay medida.
                 gForce       = PositiveOrNull(record.GForce);
-                // Aquí el 0 **sí** es una medida: tocar justo en el umbral.
-                touchdownFt  = FiniteOrNull(record.TouchdownDistFt);
+                // Aquí el 0 **sí** es una medida: tocar justo en el umbral — pero solo si la pista se
+                // resolvió. Sin geometría ese 0 no mide nada, y publicarlo dibuja el toque encima del
+                // umbral: es el caso que phpVMS avisa que no puede situar («Pista sin resolver… el eje
+                // es la distancia en la traza»). Con `null` su respaldo hace lo correcto en vez de
+                // creerse una toma en el umbral.
+                touchdownFt  = runwayResolved ? FiniteOrNull(record.TouchdownDistFt) : null;
                 // El eje usa el mismo guard que `ScoringService` (`> 0`): un 0 es «no medido».
                 centerlineFt = record.CenterlineDevFt > 0 ? FiniteOrNull(record.CenterlineDevFt) : null;
             }

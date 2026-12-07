@@ -1531,9 +1531,30 @@ namespace vmsOpenAcars.ViewModels
                 // footprint de la 35, `FindTouchdownRunway` devolvía null y los cinco campos de la
                 // Capa 2 (umbral, extremo, TCH, senda) se quedaban a null. El `TouchdownState` los
                 // capturó en el instante bueno y es la fuente correcta para resolver la pista.
-                data.LatitudeDeg  = _flightManager.TouchdownLat;
-                data.LongitudeDeg = _flightManager.TouchdownLon;
-                data.HeadingDeg   = _flightManager.TouchdownHeadingDeg;
+                // **La guarda es imprescindible: sin captura todavía, el estado vale CERO.**
+                //
+                // `OnPollingTick` llama `DetectEvents()` **antes** de `EmitRawData()`, y es
+                // `EmitRawData` → `ApplyRawData` → máquina de fases el que llama `RegisterTouchdown`
+                // y captura posición y rumbo. O sea que en este punto, en un toque normal, la
+                // captura **aún no ha corrido** y `TouchdownLat/Lon/HeadingDeg` son `0,0,0`: sin
+                // esta guarda se sobrescribían con ceros la posición y el rumbo **buenos** del
+                // evento y `FindTouchdownRunway` buscaba una pista en el golfo de Guinea, con rumbo
+                // 0° —fuera del cono de ±15° de cualquier pista—. Medido en tres vuelos seguidos
+                // (`JQZxdGR0vNamkZ9p`, `x4bm4zvZLN45jOPL`, `aXe8zaopRMv5x6bn`), **3 de 3**, con la
+                // pista conocida por la aproximación (`APPROACH CAPTURE: RWY 20`) y el registro
+                // literal «NavMap: runway not found for SKAR (heading 0°)»: la Capa 2 entera salía
+                // `null` en el payload y phpVMS avisaba de que no podía situar el umbral.
+                //
+                // La razón original de preferir el estado sigue vigente y por eso el orden es este:
+                // cuando el evento llega **tarde** (33 s en `nELjXrV8mvZg2PZK`) la captura ya
+                // existe y manda ella; cuando llega a tiempo, manda el evento, que en este mismo
+                // ciclo acaba de leer posición y rumbo del simulador.
+                if (_flightManager.TouchdownDataCaptured)
+                {
+                    data.LatitudeDeg  = _flightManager.TouchdownLat;
+                    data.LongitudeDeg = _flightManager.TouchdownLon;
+                    data.HeadingDeg   = _flightManager.TouchdownHeadingDeg;
+                }
                 Task.Run(() => LookupRunwayData(data));
             }
         }
@@ -2295,14 +2316,20 @@ namespace vmsOpenAcars.ViewModels
 
                 if (result == null)
                 {
-                    // **No es un aviso para el piloto: es el camino del NavMap retirado.** El
-                    // mensaje sale del flujo LittleNavMap (`lnm_db_path`, deprecated desde la
-                    // 0.9.24 y con los campos de `FlightScoreData` marcados como «optional — LNM
-                    // DB»), donde la pista se buscaba por la base local; el `heading 0°` del PIREP
-                    // `l5QVxBEmJ4yOaY2O` delata que se llamaba sin rumbo. El vuelo no puede hacer
-                    // nada con esta línea, así que va marcada como depuración (`AddLogDebug`): no
-                    // ensucia el log visible, sigue en el PIREP con `[DBG] ` y no se convierte en
-                    // un `⚠️` que parezca accionable. Ver v0.9.79 en el CHANGELOG.
+                    // **Esta línea SÍ es el camino vivo, no el NavMap retirado.** El prefijo `Lnm_`
+                    // viene del flujo LittleNavMap (`lnm_db_path`, deprecated desde la 0.9.24),
+                    // pero quien la emite es este método: cuando `FindTouchdownRunway` no resuelve
+                    // la pista, la Capa 2 del payload sale `null` y phpVMS no puede situar el
+                    // umbral ni el toque.
+                    //
+                    // Durante la 0.9.79–1.0.17 se leyó como «ruido de un flujo muerto» y por eso
+                    // se dejó en depuración con el argumento de que el `heading 0°` delataba una
+                    // llamada sin rumbo del NavMap. **El `heading 0°` era el defecto**: salía en
+                    // los tres vuelos medidos (`JQZxdGR0vNamkZ9p`, `x4bm4zvZLN45jOPL`,
+                    // `aXe8zaopRMv5x6bn`) porque el evento de toque llega antes de que exista la
+                    // captura; está corregido en `OnTouchdownDetectedEvent`. Se mantiene en
+                    // depuración: cuando vuelva a salir, será un vuelo sin pista resoluble, y el
+                    // piloto no puede hacer nada con ello.
                     // **v0.9.80: además el texto perdió el `⚠️`.** `DebugLogPolicy` protege ese
                     // prefijo («nunca ocultar») y la marca explícita no puede saltárselo, así que
                     // la 0.9.79 seguía pintando la línea y no la prefijaba en el PIREP; con el

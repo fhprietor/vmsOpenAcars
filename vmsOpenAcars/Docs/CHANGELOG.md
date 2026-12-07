@@ -3,6 +3,81 @@
 ---
 
 
+## [1.0.18] — 06/12/2026
+
+**Los parámetros del ACARS desde el servidor pasan a ser la política de toda la flota.** Se retira la
+beta por id de piloto de la 1.0.17: el vuelo de prueba del piloto 41 (`JQZxdGR0vNamkZ9p`, A320
+SKBO→SKAR, 06/12/2026) aplicó la revisión `2026-12-05.2` —viajó al PIREP en el `notes` y los umbrales
+del servidor se leen en el registro— y el mantenedor decidió ese día que **no se prueba más**.
+
+- **El interruptor pasa a `ausente = encendido`** (`AppConfig.AcarsParametersEnabled`), como
+  `techlog_enabled`: el `.config` que ya tienen los pilotos **no trae la clave** y el `Updater` no lo
+  pisa, así que el valor por defecto del binario es lo único que puede decidirlo. Una aerolínea que
+  quiera volver a las tablas de compilación pone `acars_parameters_enabled = false`.
+- **La beta sale del binario**: fuera `AcarsParametersBetaPilots = "41"`, `AcarsParametersPilotList` y
+  `AcarsParametersEnabledFor(pilotId)`, y fuera la línea `🧪 parámetros del ACARS: prueba piloto (id 41)`.
+  Un solo interruptor y un solo camino, sin código de prueba viviendo en la release.
+- **Encendido no ata la nota al servidor**: sin documento válido mandan los valores de compilación y se
+  dice en el registro (`⚠️ parámetros: rechazados…`), que es la regla del contrato desde la 1.0.16.
+- **Tests de la beta → uno solo**, el que fija la regla nueva
+  (`SinLaClaveEnElConfig_LosParametrosVanParaTodos`). Los dos de la lista por id se van con ella.
+
+**El descenso excesivo de la compuerta de 1.000 ft leía el umbral del servidor con el signo cambiado y
+restaba 5 puntos en todos los vuelos.** El documento publica `sink_max_fpm: 1000` como **magnitud**
+(«hasta 1.000 fpm de hundimiento») y la tasa vertical del simulador es **negativa al descender**; la
+1.0.16 comparaba `ctx.VS < 1000 + 50`, o sea contra **+1.050 fpm**, y como cualquier descenso —y hasta
+el vuelo nivelado— es menor que +1.050, el criterio disparaba **siempre**. La conversión de signo pasa
+a `ExcessiveDescentTolerance.IsExcessive(vs, nominal)` y el mensaje vuelve a publicar el efectivo
+negativo (−1.050 fpm).
+
+- **Caso medido, el vuelo de prueba de la beta** (PIREP `JQZxdGR0vNamkZ9p`, A320 HK6255, SKBO→SKAR,
+  06/12/2026, `vmsOpenACars/1.0.17`): **−809 fpm** en la compuerta —la senda de 3° de un A320— restó
+  sus 5 puntos con el registro `Excessive descent -809 fpm (effective threshold 1050 fpm)`. El umbral
+  publicado **positivo** es la firma del error; el vuelo quedó en **90** cuando le correspondía **95**.
+- **Afectaba a toda la flota desde la 1.0.16**, no solo al piloto 41, y no lo cazó la suite: la
+  sobrecarga con el nominal del servidor **no tenía test**; solo estaba cubierta la de constantes
+  (`IsExcessive(vs)`), que usa el −1.050 correcto. Tres tests nuevos: el −809 del PIREP, el borde en
+  −1.050 y el caso de que el servidor suba el nominal a 1.250 (efectivo −1.300).
+- **De paso se capea el otro lado**: al dispararse siempre la rama alta, el criterio «sin descenso»
+  (`sink_min_fpm`) era **inalcanzable**.
+
+**La pista de la toma no se resolvía nunca, y phpVMS lo avisaba en cada vuelo.** Su módulo de análisis
+publicaba «*Pista sin resolver: el cliente no envió ni el umbral desplazado ni la longitud de la pista
+[…] el eje es «distancia en la traza»*». No era que el cliente no enviara esos campos: llegaban `null`
+porque `LookupRunwayData` **no encontraba la pista**, y con ella se perdían umbral desplazado, longitud,
+rumbo verdadero, elevaciones, TCH y senda.
+
+- **Causa raíz, y es de orden, no de datos**: `OnPollingTick` llama `DetectEvents()` **antes** de
+  `EmitRawData()`. El evento de toque sale de `DetectEvents` → `HandleTouchdown`, y es `EmitRawData` →
+  `ApplyRawData` → máquina de fases el que llama `RegisterTouchdown` y **captura** posición y rumbo. En
+  el instante del evento la captura aún no existe, así que la sustitución que introdujo la 0.9.76
+  —«usa `TouchdownLat`/`Lon`/`HeadingDeg`, no la posición del evento»— copiaba **ceros** encima de la
+  posición y el rumbo **buenos**. `FindTouchdownRunway` buscaba entonces en (0, 0) con rumbo 0°, fuera
+  del cono de ±15° de cualquier pista, y devolvía `null` siempre.
+- **Medido en tres vuelos seguidos** (06/12/2026): `JQZxdGR0vNamkZ9p` (SKAR 20), `x4bm4zvZLN45jOPL`
+  (MMMX 05R) y `aXe8zaopRMv5x6bn` (SKBO 14R). Los tres con la pista conocida por la aproximación
+  (`📡 APPROACH CAPTURE: RWY 20`) y el mismo registro literal: `NavMap: runway not found for SKAR
+  (heading 0°)`. **3 de 3** con la Capa 2 entera a `null` en el payload almacenado. El «heading 0°» que
+  la 0.9.79 leyó como ruido de un flujo retirado **era el defecto**: se creía que la línea venía del
+  NavMap muerto y venía de este método, que está vivo.
+- **El arreglo**: la sustitución solo se aplica **si hay captura** (`TouchdownDataCaptured`). Cuando el
+  evento llega tarde —el caso que motivó la 0.9.76, 33 s en `nELjXrV8mvZg2PZK`— la captura existe y
+  manda ella; cuando llega a tiempo, manda el evento, que en ese mismo ciclo acaba de leer posición y
+  rumbo del simulador.
+- **Y se deja de mentir con `touchdown_dist_ft`**: el `0` de `TouchdownState.DistanceFt` significaba dos
+  cosas —«tocó en el umbral» y «no hay geometría»—, y viajaba siempre como si fuera una medida. Sin
+  pista resuelta ahora va `null`, que es lo que hace que el respaldo de phpVMS («distancia en la
+  traza») acierte en vez de dibujar el toque encima del umbral. `runway_name` **sigue viajando**, porque
+  lo resuelve la aproximación y no el toque.
+- **Sin test unitario la guarda de orden** (vive en el ciclo de sondeo, con WinForms de por medio): se
+  verifica en el siguiente vuelo real, mirando que el registro deje de decir `heading 0°` y que el
+  payload traiga `runway_length_ft`. Lo que sí queda cubierto por test es la regla del payload
+  (`SinPistaResuelta_LaDistanciaDeTomaEsUnHuecoNoUnCero`).
+- Tests: 1388 (base 1385 − 2 de la beta + 3 del descenso + 1 del payload + 1 del interruptor).
+
+---
+
+
 ## [1.0.17] — 05/12/2026
 
 **La beta de los parámetros del servidor se enciende por id de piloto.** El piloto 41 se ofreció a probar

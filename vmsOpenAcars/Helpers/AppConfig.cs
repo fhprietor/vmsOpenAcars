@@ -8,66 +8,28 @@ namespace vmsOpenAcars.Helpers
     {
         // Polling
         /// <summary>
-        /// **Parámetros del ACARS desde el servidor** (`/api/acars/parameters`). **Apagado por defecto**:
-        /// esta funcionalidad cambia notas, así que se enciende a propósito en cada aerolínea hasta que
-        /// haya una build probada en vuelo. `acars_parameters_enabled = true` lo activa.
-        /// Apagado, el cliente se comporta exactamente como la 1.0.15.
+        /// **Parámetros del ACARS desde el servidor** (`/api/acars/parameters`). **Encendido por defecto**
+        /// desde la 1.0.18.
+        ///
+        /// La 1.0.16 lo traía apagado y la 1.0.17 lo encendía **por id de piloto** para la prueba; el
+        /// 06/12/2026 el vuelo del piloto 41 validó la nota y **la beta se retiró**: ahora la política del
+        /// servidor se aplica a toda la flota, y la aerolínea la apaga con
+        /// `acars_parameters_enabled = false` (o `0`) si algún día quiere volver a las tablas de
+        /// compilación.
+        ///
+        /// **Ausente = encendido**, como `techlog_enabled`: el `.config` ya instalado no trae la clave y
+        /// no tiene por qué traerla. Encendido no ata la nota a que el servidor esté arriba —sin documento
+        /// válido mandan los valores de compilación, y se dice en el registro—.
         /// </summary>
         internal static bool AcarsParametersEnabled
         {
             get
             {
                 string raw = ConfigurationManager.AppSettings["acars_parameters_enabled"];
-                if (string.IsNullOrWhiteSpace(raw)) return false;
-                return string.Equals(raw.Trim(), "true", System.StringComparison.OrdinalIgnoreCase)
-                    || string.Equals(raw.Trim(), "1", System.StringComparison.Ordinal);
+                if (string.IsNullOrWhiteSpace(raw)) return true;
+                return !(string.Equals(raw.Trim(), "false", System.StringComparison.OrdinalIgnoreCase)
+                      || string.Equals(raw.Trim(), "0", System.StringComparison.Ordinal));
             }
-        }
-
-        /// <summary>
-        /// **Pilotos que prueban los parámetros del servidor sin tocar el `.config`.**
-        ///
-        /// La 1.0.16 pedía `acars_parameters_enabled = true` para encenderlo, y editar un `.config` no es
-        /// algo que se le pueda pedir a un piloto de pruebas. Esta lista enciende el interruptor **solo
-        /// para esos ids** (`Pilot.Id`, el `user_id` de phpVMS).
-        ///
-        /// `acars_parameters_pilots` la sustituye (ids separados por comas) para añadir o quitar pilotos
-        /// **sin publicar otra build**. El 41 va en el código para que la prueba funcione sin configurar
-        /// nada; **vaciar la clave en el `.config` apaga la beta sin quitar nada del binario**.
-        ///
-        /// Es deuda deliberada y con fecha: cuando el vuelo de prueba valide la nota, la beta se retira y
-        /// decide solo el interruptor de la aerolínea.
-        /// </summary>
-        internal const string AcarsParametersBetaPilots = "41";
-
-        /// <summary>Ids de la lista de pruebas. `acars_parameters_pilots` manda sobre el valor de compilación.</summary>
-        internal static string AcarsParametersPilotList
-        {
-            get
-            {
-                string raw = ConfigurationManager.AppSettings["acars_parameters_pilots"];
-                return raw == null ? AcarsParametersBetaPilots : raw.Trim();
-            }
-        }
-
-        /// <summary>
-        /// ¿Este piloto tiene los parámetros del servidor encendidos? Lo está si la aerolínea lo encendió
-        /// (`acars_parameters_enabled`) o si su id está en la lista de pruebas.
-        /// </summary>
-        internal static bool AcarsParametersEnabledFor(int pilotId)
-        {
-            if (AcarsParametersEnabled) return true;
-            if (pilotId <= 0) return false;
-
-            string list = AcarsParametersPilotList;
-            if (string.IsNullOrWhiteSpace(list)) return false;
-
-            foreach (string part in list.Split(new[] { (char)44 }, System.StringSplitOptions.RemoveEmptyEntries))
-            {
-                int id;
-                if (int.TryParse(part.Trim(), out id) && id == pilotId) return true;
-            }
-            return false;
         }
         /// <summary>
         /// **TechLog** (VHOLAR, 04/12/2026): consulta si la aeronave es despachable. **Encendido por

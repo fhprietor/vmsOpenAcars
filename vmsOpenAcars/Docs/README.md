@@ -8,6 +8,7 @@ silencio y llegaron a publicarse versiones con 5 releases de retraso.
 |---|---|---|
 | `BRIEFING.md` | **Pilotos** | Guía de usuario: configuración, flujo de vuelo, scoring, mapa, LOGBOOK |
 | `PRIMEROS_PASOS.md` | **Pilotos nuevos** | Alta en phpVMS, API key, descarga e instalación |
+| `NOTAS-PILOTOS-1.0.18.md` | **Pilotos** | **Los parámetros del servidor son la política de todos** (se retira la beta por piloto), vuelven los 5 puntos que cobraba el falso «descenso excesivo» y el análisis del aterrizaje vuelve a recibir la pista |
 | `NOTAS-PILOTOS-1.0.7.md` | **Pilotos** | **Beacon con motor en marcha**: arrancar sin beacon ahora penaliza 5 puntos (antes el chequeo solo corría en el aire). Incluye la tabla con hotel mode, liberación de hélice y switch compartido |
 | `NOTAS-PILOTOS-1.0.8.md` | **Pilotos** | Una sola instancia del ACARS (la segunda trae al frente la que ya está) y escrituras seguras de configuración y bases de datos |
 | `NOTAS-PILOTOS-1.0.9.md` | **Pilotos** | El OFP de un carguero se acepta aunque SimBrief y la flota lo escriban distinto (`MD11F`/`MD11`, `B77F`/`B77L`), y un rechazo dice ahora los dos códigos |

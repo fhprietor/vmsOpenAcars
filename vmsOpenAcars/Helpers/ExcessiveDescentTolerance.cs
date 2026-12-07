@@ -42,12 +42,28 @@ namespace vmsOpenAcars.Helpers
         /// <summary>
         /// La misma pregunta con el **nominal que manda el servidor** (`stabilized.sink_max_fpm`). La
         /// banda de 50 fpm se mantiene: cubre el ruido de la tasa vertical, no afloja el criterio.
+        ///
+        /// **El documento lo publica como magnitud positiva** (`sink_max_fpm: 1000` = «hasta 1.000 fpm
+        /// de hundimiento»), mientras que la tasa vertical del simulador es **negativa al descender**.
+        /// La conversión de signo se hace aquí, y no en el llamador, para que no pueda repetirse en
+        /// otro sitio.
+        ///
+        /// En la 1.0.16 y la 1.0.17 se comparaba `ctx.VS &lt; 1000 + 50`, o sea contra **+1.050 fpm
+        /// positivos**: el criterio disparaba en **todos** los vuelos, porque cualquier descenso (y
+        /// hasta el vuelo nivelado) es menor que +1.050. El caso medido es el PIREP
+        /// `JQZxdGR0vNamkZ9p` (A320, SKBO→SKAR, v1.0.17): **−809 fpm** —la senda normal de 3°— restó
+        /// 5 puntos con el registro «Excessive descent −809 fpm (effective threshold 1050 fpm)», y el
+        /// umbral publicado salió **positivo**, que es la firma del error. Sin documento no se llega
+        /// aquí: manda `IsExcessive(vs)`.
         /// </summary>
         internal static bool IsExcessive(int vsFpm, double nominalFpm)
-            => vsFpm < nominalFpm + ToleranceFpm;
+            => vsFpm < -System.Math.Abs(nominalFpm) - ToleranceFpm;
 
-        /// <summary>El umbral efectivo para el mensaje, con el nominal del servidor.</summary>
+        /// <summary>
+        /// El umbral efectivo para el mensaje, con el nominal del servidor. Sale **negativo**
+        /// (−1.050 con el 1.000 del documento), como la tasa vertical que se compara.
+        /// </summary>
         internal static int EffectiveThresholdFor(double nominalFpm)
-            => (int)System.Math.Round(nominalFpm + ToleranceFpm);
+            => (int)System.Math.Round(-System.Math.Abs(nominalFpm) - ToleranceFpm);
     }
 }
