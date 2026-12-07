@@ -3,6 +3,51 @@
 ---
 
 
+## [1.0.20] — 07/12/2026
+
+**Dos ajustes pequeños: el tope de QNH del respaldo y una línea del registro que dice de dónde salen
+los parámetros.**
+
+**El tope de QNH baja a 5 también en el respaldo de compilación.** Decisión del mantenedor del
+07/12/2026, al revisar la respuesta del servidor: un altímetro mal puesto es **un** problema de
+presión, salga en la comprobación de salida, en la de llegada o en las dos.
+
+- **Qué había**: con el documento activo el tope ya era 5, porque sus bandas son `≤2 → 0` / `>2 → 5`
+  y nunca llegan al `max: 10` del documento (campo informativo, no alcanzable por sus bandas). Pero
+  **sin documento** —servidor caído, o `acars_parameters_enabled = false`— el respaldo de compilación
+  seguía cobrando **5 por comprobación fallida hasta 10**.
+- **Qué cambia**: `MaxQnhDeduction` pasa de 10 a 5. Con documento no cambia nada; sin documento, un
+  vuelo con la salida y la llegada malas cobra 5 y no 10, o sea lo mismo que con el servidor.
+- **Tests**: `Qnh_Thresholds` (2 y 3 infracciones → 5, no 10) y
+  `StdPressure_IsIndependentOfQnhViolations` (QNH 5 + STD 5 = 10 de total, no 15).
+- **El registro dice de dónde salen**: `✅ parámetros recibidos del servidor — <revisión> (17 criterios)`
+  en vez de `✅ parámetros del ACARS …`, y un rechazo también lo dice
+  (`⚠️ parámetros recibidos del servidor pero rechazados — <revisión>: …`), que es un caso distinto
+  del servidor caído. Es la línea que el PIREP espeja y la que acompaña al `| Parámetros <revisión>`
+  del `notes`.
+- **El contrato documenta por fin la magnitud de cada banda** (`CONTRATO-PARAMETROS-ACARS.md` **§2.4**):
+  qué número se compara por criterio —`qnh` el Δ, `on_time` los minutos, `lights` el número de
+  infracciones—, que la tabla de `lights` necesita su `up_to: 0` explícito y que el tope de `qnh` es 5.
+  Era el hueco que permitió que los dos se engancharan mal sin que nada lo delatara. El índice de
+  `Docs/README.md` deja de llamar «borrador» al contrato y el ejemplo del JSON avisa de que la
+  `revision` no es fija.
+- **El prefile ya no puede tumbar el vuelo** (`ApiService.ParsePrefileResponse`). El 07/12/2026 el
+  piloto del **VHR07CA (KMEM→KMSP, MD11)** no pudo empezar: el servidor contestó con el **cuerpo
+  vacío** y `JObject.Parse("")` lanzó `JsonReaderException` **desde `StartFlight`**, así que el
+  registro solo decía «error inesperado de JSON» y no qué había contestado el servidor. Ahora un
+  cuerpo que no es un objeto JSON devuelve un resultado **sin id** —lo que `StartFlight` ya trataba
+  (`Server did not return a PIREP ID`) sin inventarse un vuelo huérfano— y el motivo va al registro
+  (`Prefile: el servidor respondió 201 sin JSON utilizable (cuerpo vacío)`). Igual en el camino de
+  error: un `500` con cuerpo vacío se cuenta como **`HTTP 500`** (`DescribePrefileError`) y no como
+  fallo de JSON, que es lo que tapaba el código. `PrefileResponseTests` (8).
+  **Lo que no se toca**: las demás lecturas de `ApiService` (bids, PIREPs activos, datos del piloto,
+  ACARS de un PIREP) siguen con `JObject.Parse`; fallan antes de volar y con el error a la vista.
+- **Publicada el 07/12/2026** como **1.0.20**, con `bin\Release` reconstruido (`ProductVersion`
+  1.0.20) y el zip del Release verificado por sha256.
+
+---
+
+
 ## [1.0.19] — 07/12/2026
 
 **Cinco criterios del documento del servidor estaban mal enganchados, y uno de ellos cobraba a todo el

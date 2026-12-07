@@ -351,14 +351,40 @@ namespace vmsOpenAcars.Services
             {
                 // Un prefile que falla NO es un aviso de ruta: aquí se ha roto el vuelo y el piloto
                 // tiene que enterarse por el mensaje del servidor. El aviso nunca llega por esta vía.
-                var errorJson = JObject.Parse(result);
-                var message = errorJson["message"]?.ToString()
-                              ?? errorJson["error"]?["message"]?.ToString()
-                              ?? result;
-                throw new Exception(message);
+                throw new Exception(DescribePrefileError(result, (int)response.StatusCode));
             }
 
-            var jsonResult = JObject.Parse(result);
+            return ParsePrefileResponse(result, (int)response.StatusCode);
+        }
+
+        /// <summary>
+        /// **La respuesta del prefile, sin poder tumbar el vuelo.** El 07/12/2026 un piloto no pudo
+        /// empezar (VHR07CA, KMEM→KMSP): el servidor devolvió **cuerpo vacío** y `JObject.Parse("")`
+        /// lanzó `JsonReaderException` **desde dentro de `StartFlight`**, así que el error llegó como
+        /// un fallo de JSON en vez de como lo que era. Aquí un cuerpo que no es un objeto JSON **no
+        /// lanza**: se devuelve un resultado sin id —que `StartFlight` ya sabe tratar (`Server did not
+        /// return a PIREP ID`) sin inventarse un vuelo huérfano— y con el motivo en
+        /// <see cref="PrefileResult.Diagnostic"/> para que el registro diga qué contestó el servidor.
+        ///
+        /// Misma regla que el `route_warning`: **el prefile no puede fallar por leer mal**. El aviso de
+        /// ruta se degrada a `null` y el cuerpo ilegible a un diagnóstico; ninguna de las dos cosas
+        /// rompe la respuesta.
+        /// </summary>
+        internal static PrefileResult ParsePrefileResponse(string body, int statusCode)
+        {
+            var jsonResult = TryParseObject(body);
+            if (jsonResult == null)
+            {
+                return new PrefileResult
+                {
+                    PirepId         = null,
+                    ServerCreatedAt = DateTime.UtcNow,
+                    RouteWarning    = null,
+                    Diagnostic      = string.Format(
+                        "Prefile: el servidor respondió {0} sin JSON utilizable ({1}).",
+                        statusCode, Snippet(body)),
+                };
+            }
 
             // Obtener el ID del PIREP
             var pirepId = jsonResult["data"]?["id"]?.ToString()
@@ -386,6 +412,60 @@ namespace vmsOpenAcars.Services
                 ServerCreatedAt = serverCreatedAt,
                 RouteWarning    = routeWarning,
             };
+        }
+
+        /// <summary>
+        /// El texto que ve el piloto cuando el prefile devuelve un error HTTP. Los dos caminos pasan
+        /// por aquí para que la respuesta ilegible **no tape el código**: un `500` con el cuerpo vacío
+        /// se cuenta como `HTTP 500` y no como un fallo de JSON.
+        /// </summary>
+        internal static string DescribePrefileError(string body, int statusCode)
+        {
+            var errorJson = TryParseObject(body);
+            if (errorJson != null)
+            {
+                var message = errorJson["message"]?.ToString()
+                              ?? errorJson["error"]?["message"]?.ToString();
+                if (!string.IsNullOrEmpty(message)) return message;
+            }
+            return string.Format("HTTP {0}: {1}", statusCode, Snippet(body));
+        }
+
+        /// <summary>
+        /// Un objeto JSON del cuerpo, o `null`. **Vacío, en blanco, HTML de un proxy o un JSON que no
+        /// es objeto** devuelven `null` en vez de lanzar: es el filo que convirtió una respuesta rara
+        /// en un vuelo perdido.
+        /// </summary>
+        internal static JObject TryParseObject(string body)
+        {
+            if (string.IsNullOrWhiteSpace(body)) return null;
+            try
+            {
+                return JObject.Parse(body);
+            }
+            catch (JsonException)
+            {
+                return null;
+            }
+        }
+
+        /// <summary>Un trozo del cuerpo, en una línea y sin pasarse: para el registro, no para el juicio.</summary>
+        internal static string Snippet(string body, int maxLength = 160)
+        {
+            if (string.IsNullOrWhiteSpace(body)) return "cuerpo vacío";
+
+            var flat = new StringBuilder(body.Length);
+            bool space = false;
+            foreach (char c in body)
+            {
+                if (char.IsWhiteSpace(c)) { space = true; continue; }
+                if (space && flat.Length > 0) flat.Append(' ');
+                space = false;
+                flat.Append(c);
+            }
+
+            var text = flat.ToString();
+            return text.Length <= maxLength ? text : text.Substring(0, maxLength) + "…";
         }
 
         /// <summary>

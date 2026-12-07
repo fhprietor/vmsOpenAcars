@@ -104,6 +104,7 @@
     <Compile Include="NavDataCipherTests.cs" />
     <Compile Include="NavDataKeyPolicyTests.cs" />
     <Compile Include="HoldShortSelectorTests.cs" />
+    <Compile Include="PrefileResponseTests.cs" />
     <Compile Include="PirepFieldsTests.cs" />
     <Compile Include="PirepMassUnitsTests.cs" />
     <!-- Anuncios de cabina locutados: las frases con datos opcionales y la elección de idioma

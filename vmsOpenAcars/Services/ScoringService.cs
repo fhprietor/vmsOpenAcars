@@ -102,7 +102,12 @@ namespace vmsOpenAcars.Services
         private const int MaxOverspeedDeduction = 15;
         private const int MaxLightsDeduction = 10;
         private const int MaxStabilizedApproachDeduction = 15;
-        private const int MaxQnhDeduction = 10;  // 5 pts salida + 5 pts llegada
+        // **La deducción máxima de QNH es 5** (decisión de la aerolínea, 07/12/2026): un altímetro mal
+        // puesto es **un** problema de presión, salga en la comprobación de salida, en la de llegada o
+        // en las dos. Antes el respaldo de compilación llegaba a 10 —5 por comprobación—, y con el
+        // documento del servidor el tope ya salía 5 porque sus bandas son `≤2 → 0` / `>2 → 5`. Esta
+        // constante alinea el respaldo con esa política para que un vuelo sin documento cobre lo mismo.
+        private const int MaxQnhDeduction = 5;
         private const int StdPressureDeduction = 5;  // 1013 no aplicado en la TA
         private const int OfflineFlightDeduction = 5;
         private const int LateDepartureDeduction = 5;
@@ -556,8 +561,9 @@ namespace vmsOpenAcars.Services
         /// **La magnitud de `qnh` es el Δ en hPa**, no el número de comprobaciones. Las bandas del
         /// documento son «dentro de 2 hPa → 0» y «fuera → 5», así que pasarle el contador (como hacía
         /// la 1.0.16–1.0.18) metía 1 y 2 infracciones en la banda de cero y **las perdonaba**: un
-        /// QNH equivocado no costaba nada. Sin documento manda el respaldo de compilación, que sigue
-        /// cobrando 5 por comprobación fallida hasta 10.
+        /// QNH equivocado no costaba nada. Sin documento manda el respaldo de compilación: 5 puntos si
+        /// hay alguna comprobación fallida, **con tope 5** —la política de la aerolínea desde el
+        /// 07/12/2026: un altímetro mal puesto en salida y llegada sigue siendo un solo problema—.
         /// </summary>
         private static int CalcQnhDeduction(double maxDeltaHpa, int violations)
         {

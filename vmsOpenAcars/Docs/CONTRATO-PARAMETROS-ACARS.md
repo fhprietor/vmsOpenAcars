@@ -84,6 +84,11 @@ dejar la puntuación de toda la flota en cero en silencio.
 }
 ```
 
+> **Es un ejemplo, no el cuerpo vigente.** La `revision` cambia con cada publicación. El cuerpo
+> literal que usa la suite de tests es
+> `vmsOpenACars.Tests/Fixtures/acars-parameters-2026-12-07.json` (revisión `2026-12-07.1`), y se
+> refresca contra el servicio cuando cambia.
+
 ### 2.2 Semántica
 
 | Campo | Notas |
@@ -123,6 +128,31 @@ campos está en `ADMIN-PARAMETROS-PANTALLAS.md`.
 **Para el panel**: por eso la pantalla de edición es **un criterio a la vez**, con los campos de ese
 criterio y no una tabla genérica. Un formulario único con todos los parámetros es la forma más fácil de
 cambiar el que no era.
+
+### 2.4 La magnitud que se pasa a cada banda
+
+`up_to` compara contra **una magnitud**, y hasta la 1.0.19 este documento no decía cuál era la de cada
+criterio: cada uno recibía lo que el cliente tuviera a mano. De ahí salieron dos defectos que costaron
+puntos a toda la flota (v1.0.19).
+
+| `id` | Magnitud | Ojo con |
+|---|---|---|
+| `landing_rate` | la tasa, con `positive_is_zero` | una tasa ≥ 0 vale 0 |
+| `g_force` | el G **medido** | `0` = sin dato: el criterio se **omite**, no se compara |
+| `bank` | \|alabeo\| en grados | |
+| `overspeed` | **número** de eventos | su tabla trae `up_to: 0 → 0` |
+| `lights` | **número** de infracciones | 0 → 0 **siempre**: el cliente lo corta aunque la tabla no traiga banda de cero. La `2026-12-05.2` no la traía y cobraba 5 a un vuelo limpio; la `2026-12-07.1` ya la publica |
+| `qnh` | **Δ en hPa**, el mayor de salida y llegada | **no** el contador de comprobaciones: con el contador, 1 y 2 fallos caían en `up_to: 2` y **no costaban nada** |
+| `on_time` | **minutos** de desvío, en valor absoluto | la banda trae la tolerancia; el `>10 min` del cliente es solo el aviso del registro |
+| `pitch`, `centreline`, `tdz`, `localizer`, `minimums`, `procedure_speed`, `engine_stab`, `stabilized` | `params`, no bandas | ver §2.3 |
+
+**Regla para un criterio nuevo**: si se publica como bandas, el contrato tiene que decir **qué número
+se compara**. Una tabla cuyo primer tramo empieza en 1 es, para el cliente, una tabla **sin tramo de
+cero** —cobra el 0—; por eso `overspeed` y `lights` publican su `up_to: 0 → 0` explícito.
+
+**Tope del criterio**: el `max` es el techo de la suma. En `qnh` la aerolínea fijó **5** (07/12/2026)
+—un altímetro mal puesto es un solo problema, salga en la salida, en la llegada o en las dos—; sus
+bandas no llegan al `max: 10` que publica el documento, y el cliente topa en 5 también sin documento.
 
 ## 3. Caché y refresco
 

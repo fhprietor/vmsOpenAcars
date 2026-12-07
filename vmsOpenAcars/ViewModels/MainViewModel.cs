@@ -752,7 +752,10 @@ namespace vmsOpenAcars.ViewModels
             if (!parameters.Validate(out errors))
             {
                 ScoringParameters.Clear();
-                OnLog?.Invoke($"⚠️ parámetros: rechazados ({parameters.Revision ?? "sin revisión"}) — " +
+                // **Llegaron, pero no se aplican.** Decirlo con la procedencia delante distingue este
+                // caso del servidor caído, que se anota en la rama de `parameters == null`.
+                OnLog?.Invoke($"⚠️ parámetros recibidos del servidor pero rechazados — " +
+                              $"{parameters.Revision ?? "sin revisión"}: " +
                               string.Join("; ", errors) + " · se usan los de compilación", Theme.Warning);
                 return;
             }
@@ -762,7 +765,11 @@ namespace vmsOpenAcars.ViewModels
             foreach (string note in parameters.Notes)
                 OnLog?.Invoke("ℹ️ parámetros: " + note, Theme.SecondaryText);
 
-            OnLog?.Invoke($"✅ parámetros del ACARS {parameters.Revision} " +
+            // **La procedencia va en el texto**, no solo la revisión: el piloto (y el PIREP, que
+            // espeja todo el registro) tiene que poder decir de dónde salió la nota. Es la misma
+            // línea que viaja al `notes` del PIREP como `| Parámetros <revisión>`.
+            OnLog?.Invoke($"✅ parámetros recibidos del servidor — " +
+                          $"{parameters.Revision ?? "sin revisión"} " +
                           $"({parameters.Criteria.Count} criterios" +
                           (parameters.Notes.Count > 0 ? ", con avisos" : "") + ")", Theme.Success);
 

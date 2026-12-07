@@ -296,13 +296,13 @@ namespace vmsOpenAcars.Tests
             Assert.AreEqual(expectedDeduction, DeductionFor(Score(d), "Stabilized Approach"), because);
         }
 
-        // ══ QNH Compliance (max 10, dos componentes independientes) ══════════════
+        // ══ QNH Compliance (max 5: un altímetro mal puesto es un solo problema) ══
 
         [DataTestMethod]
         [DataRow(0, 0,  "salida y llegada correctas")]
         [DataRow(1, 5,  "solo salida o solo llegada")]
-        [DataRow(2, 10, "salida y llegada incorrectas")]
-        [DataRow(3, 10, "el tope es 10 aunque haya mas de dos")]
+        [DataRow(2, 5,  "salida y llegada incorrectas: sigue siendo un solo problema")]
+        [DataRow(3, 5,  "el tope es 5 aunque haya mas de dos")]
         public void Qnh_Thresholds(int violations, int expectedDeduction, string because)
         {
             var d = PerfectFlight();
@@ -339,8 +339,8 @@ namespace vmsOpenAcars.Tests
 
             var r = Score(d);
             Assert.AreEqual(5,  DeductionFor(r, "Standard Pressure"), "el STD es su propio criterio");
-            Assert.AreEqual(10, DeductionFor(r, "QNH Compliance"),    "el QNH conserva su tope completo");
-            Assert.AreEqual(15, r.Deductions.Sum(x => x.PointsDeducted),
+            Assert.AreEqual(5, DeductionFor(r, "QNH Compliance"),     "el QNH gastó su tope de 5");
+            Assert.AreEqual(10, r.Deductions.Sum(x => x.PointsDeducted),
                 "ambos criterios se suman en vez de competir por el mismo tope");
         }
 
@@ -718,7 +718,7 @@ namespace vmsOpenAcars.Tests
             d.OverspeedPenaltyCount = 5;  // −15
             d.LightsViolations = 5;       // −10
             d.StabilizedApproachDeductions = 30; // −15
-            d.QnhViolations = 3;          // −10
+            d.QnhViolations = 3;          // −5 (tope)
             d.StdPressureViolation = true;// −5
             d.WasOfflineFlight = true;    // −5
             d.DepartedLate = true;        // −5

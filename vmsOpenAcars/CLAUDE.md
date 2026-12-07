@@ -4,7 +4,7 @@
 
 Cliente ACARS de escritorio (Windows Forms, .NET 4.8, C# 7.3) que conecta simuladores de vuelo con aerolíneas virtuales basadas en phpVMS v7. Lee datos del simulador vía FSUIPC/XUIPC y los envía a la API REST de phpVMS.
 
-**Versión actual:** v1.0.19  
+**Versión actual:** v1.0.20  
 **IDE:** Visual Studio 2017 (compilar siempre desde el IDE, nunca desde CLI)
 
 ## Stack
@@ -140,7 +140,9 @@ decide el servidor, no una lista en el binario.
 - **Dos reglas cerradas con el servidor (05/12/2026)**: un `params` desconocido **se ignora y se anota**
   (v1 es aditivo); un `id` **que falta rechaza el conjunto entero** (media tabla da una nota que no se
   puede explicar en el PIREP). El orden completo está en `Docs/CONTRATO-PARAMETROS-ACARS.md` §4.2.
-- **La revisión viaja al PIREP** en el `notes` (`| Parámetros 2026-12-05.2`) y al registro al cargar.
+- **La revisión viaja al PIREP** en el `notes` (`| Parámetros <revisión>`) y al registro al cargar con
+  la procedencia: `✅ parámetros recibidos del servidor — <revisión>`. Un rechazo se anota
+  recibido-y-rechazado, que no es lo mismo que no haberlos recibido.
 - **El documento publica magnitudes, no tasas**: `sink_max_fpm: 1000` es «hasta 1.000 fpm de
   hundimiento» y la tasa del simulador es negativa al descender. La conversión vive en
   `ExcessiveDescentTolerance.IsExcessive(vs, nominal)`, nunca en el llamador. En la 1.0.16–1.0.17 se
@@ -165,7 +167,7 @@ decide el servidor, no una lista en el binario.
 | Overspeed | 15 | 0=0, 1=7, ≥2=15 |
 | Lights Compliance | 10 | 5 pts/violación cap 10; Beacon exempto en `BeaconStrobeSharedAircraft` (DH8D). **0 infracciones = 0**: el cliente lo corta aunque la tabla no traiga banda de cero —la 2026-12-05.2 no la traía y la 2026-12-07.1 sí, a petición nuestra (v1.0.19)— |
 | Stabilized Approach 1000 ft | 15 | **speed fuera de la ventana = −5**: con el **Vref del plan** (`metrics.vref_kt`, del TLR de SimBrief) la ventana es **`[Vref − 5, Vref + 15]`** desde v0.9.71 (`Helpers/ApproachSpeedWindow`, dependiente del peso); **sin Vref** (plan sin TLR, vuelo retomado) manda la tabla por tipo —140–185 en wide-body—. VS<−1000=−5, VS>−100=−5, bank>7°=−3, pitch±límites=−3, gear up=−5, flaps<50%=−4 (**umbral sin mover**; la escala es una sola desde v0.9.70: `Helpers/FlapsScale`, el % del recorrido del mando). **Vapp informativa** en la línea del veredicto (`Vref + clamp(en cara/3, 5, 15)`, v0.9.72): se publica, **no** entra en el criterio. **v0.9.74**: la Vapp nunca baja del Vref de referencia y se marca `(del plan)` cuando el Vref es del plan y no del avión (`ApproachSpeedWindow.VappText`), y con la velocidad **≥ `Vref_plan + 8`** y fuera de ventana **el criterio de velocidad se omite** (`PlanVrefExplainsSpeed`, +8 kt = una configuración de flaps distinta): el lado lento no se relaja |
-| QNH Compliance | 10 | **La magnitud es el Δ en hPa** (`QnhMaxDeltaHpa`), no el contador: bandas del servidor ≤2 → 0, >2 → 5. Sin documento, −5 por comprobación hasta 10 (salida vs METAR origen; llegada vs QNH bajo TL) |
+| QNH Compliance | **5** | **La magnitud es el Δ en hPa** (`QnhMaxDeltaHpa`), no el contador: bandas del servidor ≤2 → 0, >2 → 5. **La deducción máxima es 5** (política del 07/12/2026: un altímetro mal puesto es un solo problema), y el respaldo sin documento también topa en 5 (salida vs METAR origen; llegada vs QNH bajo TL) |
 | Standard Pressure | 5 | −5 si no se aplica 1013 al cruzar la TA (`StdPressureViolation`); la resta es `std_pressure.resta` del servidor |
 | IVAO Offline | 5 | −5 si desconectado al iniciar TaxiOut; la resta es `ivao.resta` del servidor |
 | On-Time Departure | 5 | **Bandas del servidor sobre los minutos de desvío** (`DepartureDelayMinutes`, hoy ≤10 → 0, >10 → 5); sin documento manda el >10 min de `sched_out` del cliente |
@@ -269,13 +271,10 @@ las comparaciones **locales** de pista (`SelectApproachThreshold`) siguen siendo
 magnético; se arreglaría con el `mag_var` del aeropuerto, **ya publicado** (30/09/2026) en `/airport/{icao}/` y `/runways/` o
 leyendo la variación del simulador.
 
-**La sección *NavData API* del formulario se retiró en v0.9.27** (la clave llega en el sobre y la URL ya no se edita: cambiarla exige el `.exe.config`, como antes de v0.9.11). **Histórico (v0.9.11):** la sección *NavData API* del formulario tiene ahora campo
-para `navdata_api_url` (fila *NavData URL* → *URL NavData*), encima de la API Key. Hasta v0.9.11
-la URL solo se podía cambiar editando `vmsOpenAcars.exe.config` a mano, aunque el `BRIEFING` ya
-la documentaba como campo de esa pantalla. Guardarla reinicia la app (`HasChanges()` lo detecta);
-el botón **TEST** en cambio usa lo que haya escrito en ese momento —`TestApiAsync(key, urlOverride)`—
-para poder validar una URL nueva sin guardar. `navdata_api_domain` **sigue** sin campo: se deduce
-del host de `vms_api_url` y solo se define a mano si NavData vive en otro dominio.
+**La sección *NavData API* del formulario se retiró en v0.9.27**: la clave llega en el sobre y la URL
+ya no se edita —cambiarla exige el `.exe.config`, como antes de v0.9.11—. El botón **TEST** (histórico,
+v0.9.11) validaba una URL escrita sin guardarla. `navdata_api_domain` **sigue** sin campo: se deduce del
+host de `vms_api_url` y solo se define a mano si NavData vive en otro dominio.
 
 **Rejilla del formulario: una celda, un control.** `SettingsForm` construye todo con índices de
 fila explícitos y sin comprobación: dos controles en la **misma celda** de un `TableLayoutPanel`
@@ -575,6 +574,10 @@ Dos piezas: los avisos tipo RAAS y la guía giro a giro por la ruta que elige el
 - **Voz SAPI** (`Services/RaasVoice.cs`): cola FIFO en hilo propio —el hilo de telemetría nunca se
   bloquea—, volumen propio, y **degrada en silencio** si el equipo no tiene voces (lo dice una vez
   en el log). Usa `System.Speech`, que va con .NET Framework: nada que distribuir.
+- **Un cuerpo ilegible no rompe el prefile** (`ApiService.ParsePrefileResponse` y
+  `DescribePrefileError`, v1.0.20): vacío o HTML → resultado **sin id** más `Diagnostic` al registro, y
+  un error HTTP se cuenta por su código. Misma regla que el `route_warning`: el prefile no falla por
+  leer mal. El 07/12/2026 un vuelo no empezó por un `JObject.Parse("")` dentro de `StartFlight`.
 - **Un aviso, un registro (v0.9.70)**: el aviso viaja al PIREP por `/acars/logs` con el prefijo
   `RAAS:` (`LogRaasCallout`) y el log local **no** lo espeja (`Helpers/AcarsLogMirror`). Antes se
   registraba dos veces —`RAAS: APPROACHING RUNWAY 26` y `🛫 APPROACHING RUNWAY 26` a las 01:03:09
@@ -708,7 +711,7 @@ El índice de archivos está en **`Docs/architecture.md`**.
 
 ## Tests
 
-`vmsOpenACars.Tests/` (proyecto hermano de `vmsOpenAcars`, en la solución). **1393 tests** (1 se omite sola).
+`vmsOpenACars.Tests/` (proyecto hermano de `vmsOpenAcars`, en la solución). **1401 tests** (1 se omite sola).
 **v1.0.10**: el N2 se lee de `0x2008`/`0x2108` (no de `0x2220`/`0x2420`, que son fuel flow del motor 3), las guardas de estabilización son **por motor** y la línea de pista publica cifra y umbral — `EngineStartMonitorTests` (8) y detalle en `Docs/CHANGELOG.md`.
 **v1.0.9**: el tipo del OFP se compara por **notación** (sin guiones ni `F` final de carga: `MD11F` ≡ `MD11`) y la guarda del B77W queda fijada por test — detalle en `Docs/architecture.md`.
 **v1.0.8**: instancia única (`Local\`), escrituras atómicas y SQLite con `busy_timeout`/WAL — detalle en `Docs/architecture.md`.

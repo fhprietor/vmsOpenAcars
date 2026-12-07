@@ -166,6 +166,11 @@ namespace vmsOpenAcars.Core.Flight
                 PhaseChanged?.Invoke(FlightPhase.Boarding);
                 return true;
             }
+            // **Qué contestó el servidor, antes del genérico.** Sin esto, un cuerpo vacío y un JSON sin
+            // `id` se veían igual en el registro, y el 07/12/2026 el piloto solo pudo reportar un
+            // `JsonReaderException` desde `StartFlight`. El prefile no vuelve a lanzar por leer mal.
+            if (!string.IsNullOrEmpty(result.Diagnostic))
+                OnLog?.Invoke(result.Diagnostic, Theme.Danger);
             OnLog?.Invoke(string.Format("{0}: Server did not return a PIREP ID.", _("Error")), Theme.Danger);
             return false;
         }
