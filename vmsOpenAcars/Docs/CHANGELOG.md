@@ -3,6 +3,29 @@
 ---
 
 
+## [1.0.21] — 09/12/2026
+
+**Las dos piezas que el hilo del dump del ACARS dejó de nuestro lado** (VHOLAR, respuestas 29 y 30): cada
+línea del registro lleva su fase, y la política de puntuación del vuelo queda también en el PIREP.
+
+- **Cada log con su fase** (`Helpers/AcarsLogStatus`): hasta la 1.0.20 se mandaban **todas** con
+  `status: "SCH"`, así que la fase de cada línea se perdía en el servidor. Medido en el dump del
+  VHR672 (`m2k3Nlla6KXje4Vo`, 08/12/2026): **213 de 213 con `SCH`**, mientras las posiciones del mismo
+  vuelo sí llevaban BST/TXI/ICL/ENR/APR/FIN/LDG/ARR. phpVMS **no valida** el campo (lo confirmaron el
+  09/12/2026), así que ahora se manda la fase con `FlightPhaseHelper.GetStatusCode`, **el mismo helper
+  que las posiciones**, para que log y posición no puedan desincronizarse al añadir una fase; `SCH`
+  solo cuando no hay vuelo. `AcarsLogStatusTests` (3).
+- **La política de puntuación llega al PIREP**: la línea de `LoadParametersAsync` se emite al cargar el
+  plan, cuando el PIREP todavía no existe, y el espejo solo manda con PIREP activo; por eso el VHR672
+  no tenía la línea en `logs` aunque su `notes` sí llevaba `| Parámetros 2026-12-07.3`. Se repite al
+  iniciar el vuelo: `📋 Política de puntuación del vuelo: <revisión>`.
+- **Fixture de parámetros a la `2026-12-07.3`** (2.920 B, cuerpo literal del cable): la `.1` con la que
+  trabajábamos se quedó atrás y la `.3` bajó `qnh.max` de 10 a **5** —la política acordada—. Sin cambio
+  de comportamiento: el cliente ya topaba en 5 con documento y sin él. `ElDocumentoReal_SeLeeYValida`
+  fija la revisión para que cada subida obligue a mirar el delta.
+- **Suite**: 1.404 tests, 1.403 pasan, 1 omitida.
+
+---
 ## [1.0.20] — 07/12/2026
 
 **Dos ajustes pequeños: el tope de QNH del respaldo y una línea del registro que dice de dónde salen

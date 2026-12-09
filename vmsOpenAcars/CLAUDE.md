@@ -4,7 +4,7 @@
 
 Cliente ACARS de escritorio (Windows Forms, .NET 4.8, C# 7.3) que conecta simuladores de vuelo con aerolíneas virtuales basadas en phpVMS v7. Lee datos del simulador vía FSUIPC/XUIPC y los envía a la API REST de phpVMS.
 
-**Versión actual:** v1.0.20  
+**Versión actual:** v1.0.21  
 **IDE:** Visual Studio 2017 (compilar siempre desde el IDE, nunca desde CLI)
 
 ## Stack
@@ -143,6 +143,8 @@ decide el servidor, no una lista en el binario.
 - **La revisión viaja al PIREP** en el `notes` (`| Parámetros <revisión>`) y al registro al cargar con
   la procedencia: `✅ parámetros recibidos del servidor — <revisión>`. Un rechazo se anota
   recibido-y-rechazado, que no es lo mismo que no haberlos recibido.
+  Desde la 1.0.21 la línea se **repite al iniciar el vuelo** (`📋 Política de puntuación del vuelo: <rev>`):
+  la de `LoadParametersAsync` sale al cargar el plan y entonces el PIREP no existe, así que no se espeja.
 - **El documento publica magnitudes, no tasas**: `sink_max_fpm: 1000` es «hasta 1.000 fpm de
   hundimiento» y la tasa del simulador es negativa al descender. La conversión vive en
   `ExcessiveDescentTolerance.IsExcessive(vs, nominal)`, nunca en el llamador. En la 1.0.16–1.0.17 se
@@ -574,6 +576,10 @@ Dos piezas: los avisos tipo RAAS y la guía giro a giro por la ruta que elige el
 - **Voz SAPI** (`Services/RaasVoice.cs`): cola FIFO en hilo propio —el hilo de telemetría nunca se
   bloquea—, volumen propio, y **degrada en silencio** si el equipo no tiene voces (lo dice una vez
   en el log). Usa `System.Speech`, que va con .NET Framework: nada que distribuir.
+- **Cada log lleva su fase** (`Helpers/AcarsLogStatus`, v1.0.21): hasta la 1.0.20 las 213 líneas de un
+  vuelo iban con `status: "SCH"` y la fase se perdía (medido en el dump de VHR672). Ahora sale de
+  `FlightPhaseHelper.GetStatusCode`, **el mismo helper que las posiciones**, para que no puedan
+  desincronizarse; `SCH` solo sin vuelo. phpVMS no valida el campo (09/12/2026).
 - **Un cuerpo ilegible no rompe el prefile** (`ApiService.ParsePrefileResponse` y
   `DescribePrefileError`, v1.0.20): vacío o HTML → resultado **sin id** más `Diagnostic` al registro, y
   un error HTTP se cuenta por su código. Misma regla que el `route_warning`: el prefile no falla por
@@ -711,13 +717,10 @@ El índice de archivos está en **`Docs/architecture.md`**.
 
 ## Tests
 
-`vmsOpenACars.Tests/` (proyecto hermano de `vmsOpenAcars`, en la solución). **1401 tests** (1 se omite sola).
-**v1.0.10**: el N2 se lee de `0x2008`/`0x2108` (no de `0x2220`/`0x2420`, que son fuel flow del motor 3), las guardas de estabilización son **por motor** y la línea de pista publica cifra y umbral — `EngineStartMonitorTests` (8) y detalle en `Docs/CHANGELOG.md`.
-**v1.0.9**: el tipo del OFP se compara por **notación** (sin guiones ni `F` final de carga: `MD11F` ≡ `MD11`) y la guarda del B77W queda fijada por test — detalle en `Docs/architecture.md`.
-**v1.0.8**: instancia única (`Local\`), escrituras atómicas y SQLite con `busy_timeout`/WAL — detalle en `Docs/architecture.md`.
-**v0.9.81**: OSD pintado a mano con tarjeta del toque y plantilla simple; texto de los mensajes intacto y Segoe UI en vez de Consolas — detalle en `Docs/architecture.md` → "OSD: la tarjeta pintada (v0.9.81)".
-**v0.9.79**: portero de flaps (1,5 s por detente), DA = umbral + 200 (nunca el TCH), pintura solo con aerolínea reconocible y NavMap como depuración — detalle en `Docs/architecture.md` → "Los cuatro defectos del PIREP `l5QVxBEmJ4yOaY2O` (v0.9.79)".
-**v0.9.80**: bandas de 15 ft en mínimos y 50 fpm en descenso excesivo (umbrales efectivos 192 ft y −1050 fpm, cambia la puntuación), NavMap sin `⚠️` y con los dos emisores en depuración, texto del Vref y «desde» de flaps — detalle en `Docs/architecture.md` → "Los cuatro defectos del PIREP `YxzZxO92Qnbxlqla` (v0.9.80)".
+`vmsOpenACars.Tests/` (proyecto hermano de `vmsOpenACars`, en la solución). **1404 tests** (1 se omite sola).
+Lo que cada versión fijó en la suite —`EngineStartMonitorTests` (N2 por motor), el tipo del OFP por
+notación y el B77W, la instancia única y el WAL, el OSD pintado, `FlapsScale`, `TouchdownZonePolicy`— está
+en **`Docs/CHANGELOG.md`**, que es el canónico; aquí solo vive la trampa que sigue viva.
 
 **Qué cubre la suite** — cada bloque con sus casos reales, sus fixtures y lo que no se puede
 re-ejecutar sin red: **`Docs/architecture.md`** → "Las suites de tests y sus casos reales".

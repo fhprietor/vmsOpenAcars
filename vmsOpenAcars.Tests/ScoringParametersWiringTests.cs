@@ -160,7 +160,7 @@ namespace vmsOpenAcars.Tests
         {
             // **El defecto tal cual**: la banda `up_to: 1 → 5` de la revisión 2026-12-05.2 también
             // contiene el 0. El servidor lo arregló el 06/12/2026 publicando la banda `up_to: 0`
-            // (revisión 2026-12-07.1), y esta es la comprobación de que el cliente hace lo mismo por
+            // (revisión 2026-12-07.3), y esta es la comprobación de que el cliente hace lo mismo por
             // su cuenta.
             ConDocumento();
 

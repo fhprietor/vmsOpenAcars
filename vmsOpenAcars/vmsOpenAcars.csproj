@@ -281,6 +281,7 @@
     <Compile Include="Helpers\FlapTransitionGate.cs" />
     <Compile Include="Helpers\TouchdownGForceWindow.cs" />
     <!-- Un aviso del RAAS, un registro: el log local no lo espeja al PIREP. -->
+    <Compile Include="Helpers\AcarsLogStatus.cs" />
     <Compile Include="Helpers\AcarsLogMirror.cs" />
     <Compile Include="Helpers\StateChangeGate.cs" />
     <Compile Include="Helpers\AirspaceOsdPolicy.cs" />

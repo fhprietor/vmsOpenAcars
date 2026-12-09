@@ -8,6 +8,7 @@ silencio y llegaron a publicarse versiones con 5 releases de retraso.
 |---|---|---|
 | `BRIEFING.md` | **Pilotos** | Guía de usuario: configuración, flujo de vuelo, scoring, mapa, LOGBOOK |
 | `PRIMEROS_PASOS.md` | **Pilotos nuevos** | Alta en phpVMS, API key, descarga e instalación |
+| `NOTAS-PILOTOS-1.0.21.md` | **Pilotos** | Cada línea del registro viaja con su **fase** y la **política de puntuación** del vuelo queda escrita en el PIREP. Nada cambia en la nota |
 | `NOTAS-PILOTOS-1.0.20.md` | **Pilotos** | Un fallo que podía **impedir empezar el vuelo** cuando el servidor contestaba con una respuesta vacía (ya no cuesta un vuelo), los parámetros recibidos se ven en el registro y el tope del **QNH** baja a 5 |
 | `NOTAS-PILOTOS-1.0.19.md` | **Pilotos** | Vuelven los 5 puntos que cobraba **cualquier vuelo limpio** por luces, el **QNH** vuelve a costar cuando toca, y puntualidad/presión estándar/IVAO/mínimos leen ya su política del servidor |
 | `NOTAS-PILOTOS-1.0.18.md` | **Pilotos** | **Los parámetros del servidor son la política de todos** (se retira la beta por piloto), vuelven los 5 puntos que cobraba el falso «descenso excesivo» y el análisis del aterrizaje vuelve a recibir la pista |
@@ -31,9 +32,13 @@ silencio y llegaron a publicarse versiones con 5 releases de retraso.
 | `NOTAS-PILOTOS-1.0.0.md` | **Pilotos** | **El cliente sale de beta**: no cambia nada de lo que haces —mismos avisos, misma puntuación, mismo actualizador—, y qué hay detrás de la 1.0.0: por qué se saltan la 0.9.82–0.9.99, qué respalda la declaración y qué notarás si vienes de antes de la 0.9.80 |
 | `PRESENTACION-PILOTOS.md` | **Pilotos** | **Presentación para pilotos nuevos** (no es un changelog): qué hace el ACARS solo, las cuatro piezas que no hace un ACARS normal (traza del flare a 10 Hz, análisis del toque con flaps y corte de potencia, revisión de ruta antes de despegar, RAAS con guía), los 17 criterios de puntuación, la cabina, el mapa y la privacidad |
 | `ADMIN-PARAMETROS-PANTALLAS.md` | **VHOLAR / panel** | Las seis pantallas de administración, el catálogo de campos con unidad y rango, lo que hay que impedir y el simulador de nota |
-| `CONTRATO-PARAMETROS-ACARS.md` | **VHOLAR / dev** | Contrato del endpoint `/api/acars/parameters`, **en vigor**: forma del JSON, **la magnitud que se pasa a cada banda** (§2.4, lo que faltaba), validación en cliente, caché y degradación. Revisión verificada `2026-12-07.1` |
+| `CONTRATO-PARAMETROS-ACARS.md` | **VHOLAR / dev** | Contrato del endpoint `/api/acars/parameters`, **en vigor**: forma del JSON, **la magnitud que se pasa a cada banda** (§2.4, lo que faltaba), validación en cliente, caché y degradación. Revisión verificada `2026-12-07.3` |
 | `PARAMETROS-ADMINISTRABLES.md` | **Diseño** | Inventario de los parámetros del cliente candidatos a administrarse desde el servidor, por grupos y con su riesgo. Sin código |
 | `RESPUESTAS-INDICE.md` | **VHOLAR / dev** | Índice y convención de la serie de respuestas: numeradas, autocontenidas y sin tocar las enviadas |
+| `RESPUESTA-VMSOPENACARS-28-DUMP-ACARS-CIERRE.md` | **VHOLAR / dev** | **28** — Cierre del hilo del dump: sin cambios en la 30, lo que se comprobará en el primer vuelo prefiliado y los dos pendientes nuestros de la 1.0.21 |
+| `RESPUESTA-VMSOPENACARS-27-DUMP-ACARS-REV29.md` | **VHOLAR / dev** | **27** — Revisión 29: fechas en `Z` y ETag verificados; la ruta materializada queda pendiente del primer vuelo; backfill y re-prefile, decididos |
+| `RESPUESTA-VMSOPENACARS-26-DUMP-ACARS-REV28.md` | **VHOLAR / dev** | **26** — Revisión 28 del dump verificada: `checkpoint`, `meta.pirep`, tipos y ETag; el `since` sigue en `-05:00`; decisiones sobre `autopilot`, `status` y `route` |
+| `RESPUESTA-VMSOPENACARS-25-DUMP-ACARS.md` | **VHOLAR / dev** | **25** — Dump del ACARS de un PIREP: probado en producción con VHR672, lo que difiere del contrato y tres peticiones |
 | `RESPUESTA-VMSOPENACARS-23-PARAMETROS-V1.md` | **VHOLAR / dev** | **23** — Parámetros del ACARS v1: estado vigente completo (vigente) |
 | `RESPUESTA-A-VHOLAR-PARAMETROS.md` | **VHOLAR / dev** | Respuesta numerada al servidor: las seis decisiones, los valores propuestos y las preguntas abiertas. El API estaba caído, así que sin verificar |
 | `RESPUESTA-A-VHOLAR-TECHLOG.md` | **VHOLAR / dev** | Respuesta al contrato de TechLog v1: lo implementado, la verificación contra el servicio real, cuatro hallazgos del cable y dos preguntas |

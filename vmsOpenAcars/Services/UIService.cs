@@ -135,10 +135,17 @@ namespace vmsOpenAcars.Services
                     lon = _flightManager.CurrentLon;
                 }
 
+                // **La fase, no `SCH` fijo** (v1.0.21): phpVMS no valida el campo y guarda lo que
+                // llegue, así que con `SCH` se perdía la fase de cada línea. La decisión vive en
+                // `AcarsLogStatus` y usa el mismo helper que las posiciones.
+                string logStatus = AcarsLogStatus.For(
+                    _flightManager != null,
+                    _flightManager != null ? _flightManager.CurrentPhase : FlightPhase.Idle);
+
                 var logRecord = new AcarsPosition
                 {
                     type = 2,                                    // LOG
-                    status = "SCH",                              // SCHEDULED
+                    status = logStatus,                          // Fase del vuelo
                     log = message,                               // El texto del mensaje
                     lat = lat,                                   // Latitud actual
                     lon = lon,                                   // Longitud actual

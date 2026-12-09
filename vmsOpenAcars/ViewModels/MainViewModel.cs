@@ -924,6 +924,14 @@ namespace vmsOpenAcars.ViewModels
                 return;
             }
 
+            // **La política de puntuación también al PIREP.** La línea de `LoadParametersAsync` se
+            // emite al cargar el plan, cuando el PIREP todavía no existe, y el espejo solo manda con
+            // PIREP activo: por eso el 08/12/2026 el vuelo VHR672 no la tenía en `logs` aunque el
+            // registro local sí. Se repite aquí, ya creado, para que el dump de un PIREP pueda
+            // explicar la nota sin la máquina del piloto (VHOLAR, respuestas 29 y 30 del 09/12/2026).
+            if (!string.IsNullOrEmpty(LastParametersRevision))
+                OnLog?.Invoke($"📋 Política de puntuación del vuelo: {LastParametersRevision}", Theme.MainText);
+
             OnFlightStartedAsync(plan);
         }
 

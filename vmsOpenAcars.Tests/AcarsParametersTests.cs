@@ -33,9 +33,9 @@ namespace vmsOpenAcars.Tests
 
             Assert.AreEqual("v1", p.Version);
             // **Fijada a propósito**: cada vez que se sube la fixture hay que mirar el delta, porque una
-            // revisión nueva puede cambiar una banda sin cambiar nada más. La 2026-12-07.1 (07/12/2026)
-            // añadió la banda `up_to: 0 → 0` de `lights` y no tocó ningún otro criterio.
-            Assert.AreEqual("2026-12-07.1", p.Revision);
+            // revisión nueva puede cambiar una banda sin cambiar nada más. La 2026-12-07.3 (09/12/2026)
+            // añadió la banda `up_to: 0 → 0` de `lights`; la `.3` subió `qnh.max` de 10 a 5 y no tocó nada más.
+            Assert.AreEqual("2026-12-07.3", p.Revision);
             Assert.AreEqual(100, p.BaseScore, 0.001);
             Assert.AreEqual(17, p.Criteria.Count, "los 17 id congelados");
             Assert.AreEqual(1, p.Bonus.Count, "un solo bonus");

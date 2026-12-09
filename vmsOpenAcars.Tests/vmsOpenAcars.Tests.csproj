@@ -252,6 +252,7 @@
     <Compile Include="GroundBeaconPolicyTests.cs" />
     <Compile Include="TechLogContractTests.cs" />
     <Compile Include="AcarsParametersTests.cs" />
+    <Compile Include="AcarsLogStatusTests.cs" />
     <Compile Include="AcarsParamsPolicyTests.cs" />
     <Compile Include="ScoringParametersWiringTests.cs" />
     <Compile Include="AcarsParametersEnabledTests.cs" />

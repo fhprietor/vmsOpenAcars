@@ -86,7 +86,7 @@ dejar la puntuación de toda la flota en cero en silencio.
 
 > **Es un ejemplo, no el cuerpo vigente.** La `revision` cambia con cada publicación. El cuerpo
 > literal que usa la suite de tests es
-> `vmsOpenACars.Tests/Fixtures/acars-parameters-2026-12-07.json` (revisión `2026-12-07.1`), y se
+> `vmsOpenACars.Tests/Fixtures/acars-parameters-2026-12-07.json` (revisión `2026-12-07.3`), y se
 > refresca contra el servicio cuando cambia.
 
 ### 2.2 Semántica

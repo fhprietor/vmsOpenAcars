@@ -1,4 +1,4 @@
-﻿# Índice de respuestas a phpVMS / VHOLAR
+# Índice de respuestas a phpVMS / VHOLAR
 
 **Regla, desde el 05/12/2026:** cada respuesta es un **documento nuevo y autocontenido**. No se actualiza
 uno anterior. Un documento enviado **no se toca nunca**: si algo cambia, sale el siguiente número y el
@@ -20,7 +20,11 @@ anterior queda como histórico.
 | 21 | `RESPUESTA-A-VHOLAR-TECHLOG.md` | 05/12/2026 | TechLog v1: integración, verificación y dos hallazgos | Enviado |
 | 22 | `RESPUESTA-A-VHOLAR-PARAMETROS.md` | 05/12/2026 | Parámetros del ACARS: verificación del endpoint y diff contra el cliente | Enviado |
 | 23 | `RESPUESTA-VMSOPENACARS-23-PARAMETROS-V1.md` | 05/12/2026 | Parámetros del ACARS v1 — estado vigente completo | Histórico |
-| 24 | `RESPUESTA-VMSOPENACARS-24-PARAMETROS-V1.md` | 05/12/2026 | Parámetros v1: `.2` verificado, `centreline` cerrado en `0/3/7` y dos preguntas antes del parser | **Vigente** |
+| 24 | `RESPUESTA-VMSOPENACARS-24-PARAMETROS-V1.md` | 05/12/2026 | Parámetros v1: `.2` verificado, `centreline` cerrado en `0/3/7` y dos preguntas antes del parser | Histórico |
+| 25 | `RESPUESTA-VMSOPENACARS-25-DUMP-ACARS.md` | 09/12/2026 | Dump del ACARS de un PIREP: probado en producción con VHR672, lo que difiere del contrato y tres peticiones | Histórico |
+| 26 | `RESPUESTA-VMSOPENACARS-26-DUMP-ACARS-REV28.md` | 09/12/2026 | Revisión 28 verificada: `checkpoint`, `meta.pirep` y tipos; el `since` sigue en `-05:00`; decisiones sobre `autopilot`, `status` y `route` | Histórico |
+| 27 | `RESPUESTA-VMSOPENACARS-27-DUMP-ACARS-REV29.md` | 09/12/2026 | Revisión 29: fechas en `Z` y ETag verificados; la ruta materializada no es verificable aún (sin vuelos prefiliados tras el despliegue); backfill y re-prefile, decididos | Histórico |
+| 28 | `RESPUESTA-VMSOPENACARS-28-DUMP-ACARS-CIERRE.md` | 09/12/2026 | Cierre del hilo: sin cambios en la 30, qué se comprobará en el primer vuelo prefiliado y los dos pendientes nuestros de la 1.0.21 | **Vigente** |
 
 **Nota de la numeración**: las **21** y **22** se escribieron antes de fijar la regla del nombre y
 conservan el suyo, porque ya salieron. La **23** fue el primer documento con el formato nuevo y quedó
@@ -31,7 +35,7 @@ reemplazada por la **24**, que repite el estado completo con la revision `2026-1
 
 ---
 
-## Qué queda pendiente de VHOLAR, a día de la 24
+## Qué queda pendiente de VHOLAR, a día de la 28
 
 | Punto | Qué necesitamos |
 |---|---|
@@ -39,3 +43,7 @@ reemplazada por la **24**, que repite el estado completo con la revision `2026-1
 | ~~`id` ausente~~ | **Cerrado** (servidor 03): se rechaza el conjunto entero; el servidor exige los 17 |
 | Perfiles por tipo | Sin prisa: superposición sobre el conjunto de la aerolínea |
 | `ETag` al publicar | Ya comprobado por las dos partes con el paso de `.1` a `.2` |
+| ~~Dump: `meta` con resumen del PIREP~~ | **Cerrado** (28): `meta.pirep` verificado en el 26 con nota, ruta, matrícula, tipo y `notes` |
+| ~~Dump: `status` en `acars/logs`~~ | **Cerrado** (28): no hay lista blanca; el cliente mandará la fase en la 1.0.21 |
+| ~~Dump: fechas en `-05:00`~~ | **Cerrado** (29): `since`, `block_off_time` y `block_on_time` salen en `Z`, verificado en el 27 |
+| Dump: `route` (type=1) materializada | **Implementada** (29); falta verla en el primer vuelo prefiliado tras el despliegue (27, §2) |
