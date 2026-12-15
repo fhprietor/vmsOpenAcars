@@ -130,6 +130,30 @@ namespace vmsOpenAcars.Services
         public static List<NavApproach>  GetApproaches(string icao) => GetCache(icao)?.Approaches ?? new List<NavApproach>();
         public static NavAirportInfo     GetAirportInfo(string icao) => GetCache(icao)?.Info;
 
+        /// <summary>
+        /// Ficha del aeropuerto **solo si la descarga ya está hecha**, sin disparar red ni bloquear.
+        ///
+        /// La usa `FlightManager.ValidateSimulatorPosition`, que corre en **cada actualización de
+        /// telemetría (20 Hz)**: `GetAirportInfo`/`GetCache` esperan con `GetAwaiter().GetResult()` a
+        /// la tarea de carga, así que llamarlos desde ahí bloquearía el hilo de telemetría mientras
+        /// NavData no conteste. Aquí se mira el diccionario sin crear la tarea y se devuelve null si
+        /// no está o si terminó mal; el respaldo de phpVMS sigue decidiendo mientras tanto.
+        ///
+        /// El caso que motivó esto (SVTM, piloto id 17, 15/12/2026): phpVMS publica
+        /// `lat = 7.25, lon = -61.43333` —5.35 NM del avión y 5.69 NM de NavData, la longitud es una
+        /// errata—, y NavData publica `7.248888969421387, -61.52888870239258` (0.42 NM). Como la
+        /// validación corre a 20 Hz, la alternativa a esta lectura no bloqueante sería avisar de
+        /// 5.4 NM en cada línea del registro.
+        /// </summary>
+        public static NavAirportInfo TryGetAirportInfo(string icao)
+        {
+            if (string.IsNullOrWhiteSpace(icao)) return null;
+            if (!_cache.TryGetValue(icao.ToUpperInvariant(), out var task)) return null;
+            if (task == null || task.Status != TaskStatus.RanToCompletion) return null;
+            try { return task.Result?.Info; }
+            catch { return null; }
+        }
+
         // ── Rutas de rodaje: enviar la propuesta ──────────────────────────────────
 
         /// <summary>

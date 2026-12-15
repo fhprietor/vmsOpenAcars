@@ -24,7 +24,8 @@ anterior queda como histórico.
 | 25 | `RESPUESTA-VMSOPENACARS-25-DUMP-ACARS.md` | 09/12/2026 | Dump del ACARS de un PIREP: probado en producción con VHR672, lo que difiere del contrato y tres peticiones | Histórico |
 | 26 | `RESPUESTA-VMSOPENACARS-26-DUMP-ACARS-REV28.md` | 09/12/2026 | Revisión 28 verificada: `checkpoint`, `meta.pirep` y tipos; el `since` sigue en `-05:00`; decisiones sobre `autopilot`, `status` y `route` | Histórico |
 | 27 | `RESPUESTA-VMSOPENACARS-27-DUMP-ACARS-REV29.md` | 09/12/2026 | Revisión 29: fechas en `Z` y ETag verificados; la ruta materializada no es verificable aún (sin vuelos prefiliados tras el despliegue); backfill y re-prefile, decididos | Histórico |
-| 28 | `RESPUESTA-VMSOPENACARS-28-DUMP-ACARS-CIERRE.md` | 09/12/2026 | Cierre del hilo: sin cambios en la 30, qué se comprobará en el primer vuelo prefiliado y los dos pendientes nuestros de la 1.0.21 | **Vigente** |
+| 28 | `RESPUESTA-VMSOPENACARS-28-DUMP-ACARS-CIERRE.md` | 09/12/2026 | Cierre del hilo: sin cambios en la 30, qué se comprobará en el primer vuelo prefiliado y los dos pendientes nuestros de la 1.0.21 | Histórico |
+| 29 | `RESPUESTA-VMSOPENACARS-29-DUMP-ACARS-RUTA.md` | 09/12/2026 | Ruta materializada verificada (41 puntos, `order` contiguo) y los dos cambios de la 1.0.21 en producción | **Vigente** |
 
 **Nota de la numeración**: las **21** y **22** se escribieron antes de fijar la regla del nombre y
 conservan el suyo, porque ya salieron. La **23** fue el primer documento con el formato nuevo y quedó
@@ -35,7 +36,7 @@ reemplazada por la **24**, que repite el estado completo con la revision `2026-1
 
 ---
 
-## Qué queda pendiente de VHOLAR, a día de la 28
+## Qué queda pendiente de VHOLAR, a día de la 29
 
 | Punto | Qué necesitamos |
 |---|---|
@@ -46,4 +47,4 @@ reemplazada por la **24**, que repite el estado completo con la revision `2026-1
 | ~~Dump: `meta` con resumen del PIREP~~ | **Cerrado** (28): `meta.pirep` verificado en el 26 con nota, ruta, matrícula, tipo y `notes` |
 | ~~Dump: `status` en `acars/logs`~~ | **Cerrado** (28): no hay lista blanca; el cliente mandará la fase en la 1.0.21 |
 | ~~Dump: fechas en `-05:00`~~ | **Cerrado** (29): `since`, `block_off_time` y `block_on_time` salen en `Z`, verificado en el 27 |
-| Dump: `route` (type=1) materializada | **Implementada** (29); falta verla en el primer vuelo prefiliado tras el despliegue (27, §2) |
+| ~~Dump: `route` (type=1) materializada~~ | **Cerrado** (29): verificada con `2epGaGGJAmBZ3NKO`, 41 puntos, `order` 0…40 e idéntica en `/route` (29, §1) |

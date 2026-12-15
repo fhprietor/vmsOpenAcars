@@ -1236,6 +1236,16 @@ namespace vmsOpenAcars.ViewModels
                 {
                     Pilot pilot = result.Data;
                     _flightManager.SetActivePilot(pilot);
+
+                    // El prefetch arranca siempre (la ficha sirve para el mapa, elevación y el resto
+                    // de consumidores) y no se espera si el simulador no está conectado. Con el
+                    // simulador conectado se espera de forma ACOTADA antes de la primera validación:
+                    // así la primera línea del registro ya usa NavData si la red está sana y no sale
+                    // el falso `YOU SHOULD BE AT SVTM (5.4 NM)` del caso SVTM (phpVMS daba
+                    // -61.43333; NavData -61.528889, 0.42 NM frente a 5.35 NM). Si agota la espera,
+                    // phpVMS respalda y la telemetría posterior revalida en cuanto llegue la ficha.
+                    NavDataClient.PrefetchAirport(pilot.CurrentAirport);
+
                     OnLog?.Invoke(string.Format(L._("LoginSuccess"), pilot.Name, pilot.Rank), Theme.Success);
                     OnLog?.Invoke(_("Log_AirportAssigned", pilot.CurrentAirport), Theme.MainText);
                     OnAirportChanged?.Invoke(pilot.CurrentAirport);
@@ -1243,6 +1253,17 @@ namespace vmsOpenAcars.ViewModels
 
                     if (_fsuipc.IsConnected)
                     {
+                        try
+                        {
+                            var navTask = Task.Run(() => NavDataClient.GetAirportInfo(pilot.CurrentAirport));
+                            await Task.WhenAny(navTask, Task.Delay(2000));
+                        }
+                        catch
+                        {
+                            // NavData caído o sin clave: nunca puede tumbar ni colgar el login;
+                            // phpVMS sigue siendo la referencia de respaldo.
+                        }
+
                         _flightManager.UpdatePositionValidation(
                             _fsuipc.CurrentLatitude, _fsuipc.CurrentLongitude);
                         OnLog?.Invoke(_("Log_AltitudeFt", $"{_fsuipc.CurrentAltitudeFeet:F0}"), Theme.MainText);

@@ -10,6 +10,7 @@ using vmsOpenAcars.Core.Helpers;
 using vmsOpenAcars.Db;
 using vmsOpenAcars.Helpers;
 using vmsOpenAcars.Models;
+using vmsOpenAcars.Models.NavData;
 using vmsOpenAcars.Services;
 using vmsOpenAcars.Services.Interfaces;
 using vmsOpenAcars.UI;
@@ -852,14 +853,27 @@ namespace vmsOpenAcars.Core.Flight
                 || CurrentPhase == FlightPhase.OnBlock
                 || CurrentPhase == FlightPhase.Completed;
             ArrivalPosition  anchor       = _arrivalPosition;
+
+            // La base sale de NavData si su ficha ya está cargada; phpVMS es el respaldo. El caso
+            // SVTM (piloto id 17, 15/12/2026): phpVMS publicaba -61.43333 y NavData -61.528889, así
+            // que validaba a 5.35 NM en vez de 0.42 y avisaba `YOU SHOULD BE AT SVTM (5.4 NM)` con el
+            // avión en el campo. `TryGetAirportInfo` no bloquea: esto corre a 20 Hz y `GetAirportInfo`
+            // se quedaría esperando la descarga. Sin ficha cargada se comporta como antes (phpVMS).
+            NavAirportInfo navInfo = NavDataClient.TryGetAirportInfo(_activePilot.CurrentAirport);
+            var baseCoordinates = PositionCheckPolicy.PreferBaseCoordinates(
+                navInfo != null ? (double?)navInfo.Lat : null,
+                navInfo != null ? (double?)navInfo.Lon : null,
+                _activePilot.CurrentAirportLat,
+                _activePilot.CurrentAirportLon);
+
             PositionReference reference   = PositionCheckPolicy.Resolve(
                 flightClosed,
                 anchor != null ? anchor.Icao : null,
                 anchor != null ? (double?)anchor.Lat : null,
                 anchor != null ? (double?)anchor.Lon : null,
                 _activePilot.CurrentAirport,
-                _activePilot.CurrentAirportLat,
-                _activePilot.CurrentAirportLon);
+                baseCoordinates?.Lat,
+                baseCoordinates?.Lon);
 
             if (reference == null) return;   // sin referencia creíble no se inventa un aviso
 

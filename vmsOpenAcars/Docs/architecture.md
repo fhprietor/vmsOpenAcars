@@ -4172,3 +4172,70 @@ y el `catch` mudo de `SaveFlight` deja de ser la única salida.
 reinicio de Ajustes con la ventana abierta. La comprobación es de compilación y de tests con mutex,
 ficheros y SQLite reales; el comportamiento de Windows al traer al frente una ventana de otro proceso
 (`Activate`) queda pendiente de una prueba manual.
+
+## Coordenadas del aeropuerto para validar la posición: NavData delante, phpVMS de respaldo (v1.0.22)
+
+**El aviso.** El piloto **id 17** (X-Plane 12, 15/12/2026) veía en el ACARS
+`YOU SHOULD BE AT SVTM (5.4 NM)` con el avión en **SVTM**. Las coordenadas reales del avión eran
+`7.252886295, -61.523136139`; el umbral de `PositionValidator` es
+`Constants.MaxValidationDistanceNM = 2.7`.
+
+### Las dos fichas
+
+| Fuente | `lat` | `lon` | Distancia al avión |
+|---|---|---|---|
+| **NavData** (`GET /airport/SVTM/`) | `7.248888969421387` | `-61.52888870239258` | **0.42 NM** |
+| **phpVMS** (`GET /api/airports/SVTM`) | `7.25` | `-61.43333` | **5.35 NM** |
+
+NavData coincide con OurAirports (7.24938, -61.52893) y Wikipedia (7.25, -61.52639): la ficha está
+bien. La de phpVMS tiene una **errata de longitud** de **0.0956°** (5.69 NM de NavData) y también la
+elevación mal (345 ft frente a 597 de NavData / 581 de Wikipedia). El umbral de 2.7 NM convierte una
+sola cifra mala en un aviso falso.
+
+### El viaje de ida y vuelta del dato
+
+`ApiService.GetPilotData` → `LoadAirportCoordinates` leía `GET /api/airports/{icao}` y guardaba
+`Pilot.CurrentAirportLat/Lon`. `FlightManager.ValidateSimulatorPosition` (llamada en cada actualización
+de telemetría, **20 Hz**) pasaba esas coordenadas a `PositionCheckPolicy.Resolve` y de ahí a
+`PositionValidator.ValidatePosition`. `NavDataClient.GetAirportInfo` ya traía `lat`/`lon` en
+`NavAirportInfo`, pero se usaba para mapa, espacios aéreos, elevación y distancia de desvío, **no**
+para esta validación.
+
+### La corrección
+
+- **`Helpers/PositionCheckPolicy.PreferBaseCoordinates`** (puro, con test): elige las coordenadas de
+  NavData si son usables (`lat ∈ [-90, 90]`, `lon ∈ [-180, 180]`, no `(0, 0)`); si no, las de phpVMS;
+  si ninguna, `null`. `(0, 0)` es el default de un JSON que no vino. El helper no sabe de red ni de
+  WinForms.
+- **`Services/NavDataClient.TryGetAirportInfo`**: lee la ficha **solo si la tarea de `_cache` ya está
+  cargada** (`TaskStatus.RanToCompletion`, sin crear la tarea) y devuelve `null` si falta o falló.
+  `GetAirportInfo` **espera** la carga con `GetAwaiter().GetResult()`; llamarlo desde la telemetría
+  bloquearía el hilo a 20 Hz. `GetAirportInfo` se dejó como estaba.
+- **`FlightManager.ValidateSimulatorPosition`**: antes de `Resolve` combina `TryGetAirportInfo` con
+  `Pilot.CurrentAirportLat/Lon` mediante `PreferBaseCoordinates` y pasa a `Resolve` las elegidas como
+  base. La rama del **ancla de llegada** (`_arrivalPosition`, la posición del toque) y
+  `PositionValidator` no se tocan. Sin ficha cargada se comporta como antes (phpVMS).
+- **`MainViewModel.Login`**: tras `SetActivePilot`, arranca `NavDataClient.PrefetchAirport` y, **solo
+  con el simulador conectado**, espera como máximo ~2 s (`Task.WhenAny(Task.Run(() =>
+  NavDataClient.GetAirportInfo(...)), Task.Delay(2000))`) antes de la primera validación. Si agota,
+  phpVMS respalda y las actualizaciones posteriores revalidan con NavData en cuanto llegue; un
+  `try/catch` impide que NavData caído tumbe o cuelgue el login. El objetivo es que la primera línea
+  del registro no sea el falso `5.4 NM` del caso SVTM.
+- **No se borra** la consulta a phpVMS `/api/airports/{icao}`: es el respaldo.
+
+### El arreglo es del cliente
+
+La ficha `GET /api/airports/SVTM` de phpVMS **sigue devolviendo -61.43333**. El ACARS ya no la usa
+para validar la posición mientras NavData tenga la ficha; la ficha de phpVMS sigue siendo el respaldo
+y el servidor no se ha corregido.
+
+### Tests
+
+`PositionCheckPolicyTests` (+6) con los datos reales del caso: NavData manda sobre phpVMS, con las
+elegidas la distancia es ~0.42 NM ≤ 2.7 y con las de phpVMS ~5.35 NM > 2.7; respaldo con NavData
+ausente, `(0, 0)`, fuera de rango y `null` sin ninguna coordenada usable.
+
+**Lo que no se verificó en vivo**: el primer arranque real del piloto en SVTM con la 1.0.22 y que la
+primera línea del registro deje de ser el falso `5.4 NM`; el comportamiento con NavData caído o sin
+clave; y la rama de espera de 2 s de `Login` (no tiene test automatizado). La cifra 0.42/5.35 está
+comprobada con los datos reales en el test, no en un vuelo nuevo.

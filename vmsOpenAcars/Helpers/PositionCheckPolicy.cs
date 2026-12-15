@@ -29,6 +29,42 @@ namespace vmsOpenAcars.Helpers
     /// </summary>
     internal static class PositionCheckPolicy
     {
+        /// <summary>
+        /// **De dónde salen las coordenadas de la base para validar la posición.** Manda NavData;
+        /// phpVMS es solo el respaldo.
+        ///
+        /// El caso real (SVTM, piloto id 17, X-Plane 12, 15/12/2026): el avión estaba en
+        /// `7.252886295, -61.523136139`; NavData publicaba `7.248888969421387, -61.52888870239258`
+        /// —**0.42 NM**, coherente con OurAirports y Wikipedia—, mientras phpVMS publicaba
+        /// `7.25, -61.43333` —**5.35 NM**—: la longitud está desfasada **0.0956°** (5.69 NM de NavData)
+        /// y disparaba `YOU SHOULD BE AT SVTM (5.4 NM)` con el avión en el campo. phpVMS no se mantiene
+        /// a mano y la ficha del aeropuerto se desactualiza, así que NavData es el origen y phpVMS
+        /// queda para cuando NavData no tenga la ficha.
+        ///
+        /// «Usable» = lat en [-90, 90], lon en [-180, 180] y que no sea el par (0, 0), que es el
+        /// valor por defecto de un JSON que no vino. Si ninguno es usable devuelve null: degradar sin
+        /// datos, nunca inventar coordenadas. Sin red ni WinForms: esto es solo la decisión.
+        /// </summary>
+        internal static (double Lat, double Lon)? PreferBaseCoordinates(
+            double? navLat, double? navLon,
+            double? phpVmsLat, double? phpVmsLon)
+        {
+            if (IsUsableCoordinate(navLat, navLon))   return (navLat.Value, navLon.Value);
+            if (IsUsableCoordinate(phpVmsLat, phpVmsLon)) return (phpVmsLat.Value, phpVmsLon.Value);
+            return null;
+        }
+
+        private static bool IsUsableCoordinate(double? lat, double? lon)
+        {
+            if (!lat.HasValue || !lon.HasValue) return false;
+            double la = lat.Value, lo = lon.Value;
+            if (double.IsNaN(la) || double.IsNaN(lo)
+                || double.IsInfinity(la) || double.IsInfinity(lo)) return false;
+            if (la < -90 || la > 90 || lo < -180 || lo > 180) return false;
+            if (la == 0 && lo == 0) return false;   // default de un JSON que no vino
+            return true;
+        }
+
         internal static PositionReference Resolve(
             bool    flightClosed,
             string  arrivalAirport, double? arrivalLat, double? arrivalLon,

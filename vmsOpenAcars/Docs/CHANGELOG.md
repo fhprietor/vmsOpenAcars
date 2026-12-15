@@ -2,6 +2,45 @@
 
 ---
 
+## [1.0.22] — 15/12/2026
+
+**El aviso falso `YOU SHOULD BE AT SVTM (5.4 NM)` con el avión en el campo venía de la ficha de
+phpVMS, no del avión.** La validación de posición usaba las coordenadas que da
+`GET /api/airports/SVTM`; NavData ya tenía la ficha correcta y se ignoraba para esa comprobación.
+
+- **Causa raíz y cifras** (piloto **id 17**, X-Plane 12, 15/12/2026): el avión estaba en
+  `7.252886295, -61.523136139`. **phpVMS** publicaba `lat = 7.25, lon = -61.43333` → **5.35 NM**
+  del avión; **NavData** (`GET /airport/SVTM/`) publicaba
+  `7.248888969421387, -61.52888870239258` → **0.42 NM**, coherente con OurAirports y Wikipedia
+  (7.24938/-61.52893 y 7.25/-61.52639). La longitud de phpVMS está desfasada **0.0956°** (5.69 NM
+  de NavData); su elevación también (345 ft frente a 597 de NavData / 581 de Wikipedia). El umbral
+  es `MaxValidationDistanceNM = 2.7`, así que una sola cifra mala dispara el aviso.
+- **El dato va y vuelve**: el ACARS pedía la ficha a phpVMS (`ApiService.LoadAirportCoordinates`,
+  dentro de `GetPilotData`) y guardaba `Pilot.CurrentAirportLat/Lon`; `FlightManager.ValidateSimulatorPosition`
+  las pasaba a `PositionCheckPolicy.Resolve` → `PositionValidator.ValidatePosition`. NavData traía
+  `lat`/`lon` en `NavAirportInfo` pero solo se usaba para mapa, espacios aéreos, elevación y
+  distancia de desvío.
+- **NavData como origen, phpVMS como respaldo**: `PositionCheckPolicy.PreferBaseCoordinates`
+  (helper puro con test) elige las coordenadas de NavData si son usables (lat [-90,90], lon
+  [-180,180], no `(0,0)`) y si no las de phpVMS; `(0,0)` es el default de un JSON que no vino.
+  `NavDataClient.TryGetAirportInfo` lee la ficha **solo si la tarea ya está cargada** y nunca
+  bloquea: la validación corre a **20 Hz** en la telemetría y `GetAirportInfo` esperaría la red.
+  Sin ficha cargada se comporta como antes. La rama del ancla de llegada y `PositionValidator` no
+  se tocan; la consulta a phpVMS `/api/airports/{icao}` se conserva como respaldo.
+- **El primer aviso ya no sale falso**: tras `SetActivePilot`, `MainViewModel.Login` arranca
+  `NavDataClient.PrefetchAirport` y, **solo con el simulador conectado**, espera como máximo ~2 s
+  (`Task.WhenAny(GetAirportInfo, Task.Delay(2000))`) antes de la primera validación; si agota,
+  phpVMS respalda y la telemetría posterior revalida con NavData en cuanto llegue. El login no
+  falla ni se cuelga si NavData no está (try/catch).
+- **El arreglo es del cliente**: la ficha `GET /api/airports/SVTM` de phpVMS sigue devolviendo
+  -61.43333; el ACARS ya no la usa para validar mientras NavData tenga la ficha.
+- **Tests** (`PositionCheckPolicyTests`, +6): el caso SVTM con los datos reales —NavData manda,
+  0.42 NM válida frente a 5.35 NM con phpVMS—, respaldo con NavData ausente, `(0,0)`, fuera de
+  rango, y `null` sin ninguna coordenada.
+- **Suite**: 1.410 tests, 1.409 pasan, 1 omitida.
+
+---
+
 
 ## [1.0.21] — 09/12/2026
 
