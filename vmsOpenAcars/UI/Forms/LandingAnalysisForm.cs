@@ -812,7 +812,11 @@ namespace vmsOpenAcars.UI.Forms
         {
             var timeline = ThresholdToTouchdown.Compute(_flareSamples);
 
-            string family = _flights.Count > 0 ? _flights[0].Record.AircraftIcao : null;
+            string family = _flights.Count > 0
+                ? FlapSetting.ResolveFamily(_flights[0].Record.AircraftIcao,
+                                            _flights[0].Record.AircraftTitle,
+                                            _flights[0].Record.AircraftModel)
+                : null;
             var flaps = FlapTrackSummary.Compute(_flareSamples, family);
             var power = PowerCut.Compute(_flareSamples);
 

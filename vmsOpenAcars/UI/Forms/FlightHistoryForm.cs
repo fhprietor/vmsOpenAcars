@@ -280,7 +280,8 @@ namespace vmsOpenAcars.UI.Forms
         /// </summary>
         private static string FlapsText(List<FlareTrackPoint> flare, FlightRecord f)
         {
-            var flaps = FlapTrackSummary.Compute(flare, f.AircraftIcao);
+            var flaps = FlapTrackSummary.Compute(flare,
+                FlapSetting.ResolveFamily(f.AircraftIcao, f.AircraftTitle, f.AircraftModel));
             return flaps.HasTrack && flaps.AtThreshold != null ? flaps.AtThreshold.Text : "—";
         }
 

@@ -62,9 +62,15 @@ namespace vmsOpenAcars.Helpers
         /// <summary>
         /// **La banda en la que cae un porcentaje, solo para no escribir una línea de log por punto.**
         /// El mando se mueve en pasos de 0,006 % (1 de 16 383), así que comparar el porcentaje
-        /// directo escribiría decenas de líneas por cada selección. Estas ocho bandas son las mismas
-        /// que usaba el viejo `DecodeFlaps`, conservadas **solo como cuantizador**: su número no se
-        /// publica nunca.
+        /// directo escribiría decenas de líneas por cada selección. Las ocho primeras bandas son las
+        /// del viejo `DecodeFlaps`; la **novena (v1.0.23)** separa el 100 % de 83 %.
+        ///
+        /// El PIREP real `37GLbJaaaar1OLZY` (B777F, MSFS 2024) lo demostró: el 777 tiene los
+        /// detentes `25` y `30` en **83,3 % y 100 %**, y con la última banda abierta hasta 100
+        /// caían en la misma (banda 7). El cambio 25→30 no se anunció: entre `67% → 83%` y el
+        /// toque (`Flaps: 100%`) no hay línea. El 737 tiene el mismo choque entre su `30` (87,5 %)
+        /// y su `40` (100 %). El corte en 92 % deja 83,3 y 87,5 en la banda 7 y manda el 100 % a la
+        /// 8, sin volver a partir la banda del temblor (62 % y 75 % siguen juntas en la 6).
         /// </summary>
         internal static int BandKey(double percent)
         {
@@ -75,7 +81,8 @@ namespace vmsOpenAcars.Helpers
             if (percent < 45.0) return 4;
             if (percent < 62.0) return 5;
             if (percent < 78.0) return 6;
-            return 7;
+            if (percent < 92.0) return 7;
+            return 8;
         }
     }
 }

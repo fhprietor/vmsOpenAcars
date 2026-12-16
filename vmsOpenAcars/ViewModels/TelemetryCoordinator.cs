@@ -1490,7 +1490,7 @@ namespace vmsOpenAcars.ViewModels
                 _cb.Log?.Invoke(_("Log_TakeoffPropRpm", $"{data.Eng1Rpm:F0}", $"{data.Eng2Rpm:F0}"), Theme.MainText);
             else if (data.EngineType == "PISTON RPM")
                 _cb.Log?.Invoke(_("Log_TakeoffRpm",     $"{data.Eng1Rpm:F0}", $"{data.Eng2Rpm:F0}"), Theme.MainText);
-            _cb.Log?.Invoke(_("Log_TakeoffFlaps",  $"{data.FlapsPosition * 100:F0}"), Theme.MainText);
+            _cb.Log?.Invoke(_("Log_TakeoffFlaps",  FlapText(data.FlapsLabel, data.FlapsPosition * 100)), Theme.MainText);
             _cb.Log?.Invoke(_("Log_OatWind", $"{data.OatCelsius:F0}", $"{data.WindSpeedKt:F0}", $"{data.WindDirDeg:F0}"), Theme.MainText);
         }
 
@@ -1515,7 +1515,7 @@ namespace vmsOpenAcars.ViewModels
             _cb.Log?.Invoke(_("Log_TouchdownGForce",    $"{gforce:F2}", rating),            Theme.MainText);
             _cb.Log?.Invoke(_("Log_TouchdownSpeed",     $"{data.IasKt:F0}", $"{data.GroundSpeedKt:F0}"), Theme.MainText);
             _cb.Log?.Invoke(_("Log_PitchBank",          $"{data.PitchDeg:F1}", $"{data.BankDeg:F1}"), Theme.MainText);
-            _cb.Log?.Invoke(_("Log_TouchdownFlapsSpoilers", $"{data.FlapsPosition * 100:F0}", $"{data.SpoilersPosition * 100:F0}"), Theme.MainText);
+            _cb.Log?.Invoke(_("Log_TouchdownFlapsSpoilers", FlapText(data.FlapsLabel, data.FlapsPosition * 100), $"{data.SpoilersPosition * 100:F0}"), Theme.MainText);
             // Reversas: **no** se pintan aquí. En el tick del toque todavía están guardadas, así que la
             // línea decía siempre «0% / 0%» (20:25:39 en `5ow69vzDNW5ZMayB`) y parecía que no se habían
             // detectado. Se publican cuando se despliegan (`FlightManager` → `FirstDetection`) y se
@@ -1571,8 +1571,17 @@ namespace vmsOpenAcars.ViewModels
             _cb.Log?.Invoke(_("Log_GearChanged", status, aglStr), Theme.MainText);
         }
 
-        private void OnFlapsChanged(double oldPercent, double newPercent) =>
-            _cb.Log?.Invoke(_("Log_FlapsChanged", $"{oldPercent:F0}", $"{newPercent:F0}"), Theme.SecondaryText);
+        private void OnFlapsChanged(double oldPercent, double newPercent, string oldLabel, string newLabel) =>
+            _cb.Log?.Invoke(_("Log_FlapsChanged", FlapText(oldLabel, oldPercent), FlapText(newLabel, newPercent)),
+                            Theme.SecondaryText);
+
+        /// <summary>
+        /// **Lo que se escribe en una línea de flaps**: la marca del panel (`1`, `5`, `15`…) cuando el
+        /// simulador la resolvió, y el porcentaje del recorrido del mando cuando no. `FlapsLabel` ya
+        /// trae el `%` en el caso degradado; aquí no se añade otro.
+        /// </summary>
+        private static string FlapText(string label, double percent)
+            => !string.IsNullOrEmpty(label) ? label : $"{percent:F0}%";
 
         private void OnSpoilersChanged(bool deployed) =>
             _cb.Log?.Invoke(deployed ? _("Log_SpoilersDeployed") : _("Log_SpoilersRetracted"), Theme.Warning);

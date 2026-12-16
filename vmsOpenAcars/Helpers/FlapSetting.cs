@@ -211,6 +211,35 @@ namespace vmsOpenAcars.Helpers
         }
 
         /// <summary>
+        /// **La familia que se puede etiquetar, con respaldo en el título y el modelo.**
+        ///
+        /// El caso real (PIREP `37GLbJaaaar1OLZY`, B777F, MSFS 2024): el simulador no publicó el
+        /// tipo ATC (`0x0618` = `????`) y el título era `777F`, que el extractor de identidad no
+        /// reconocía porque solo buscaba `777-`. El panel sí resolvía `Boeing777` por el título
+        /// (`DecodeFlapsByFamily`), pero `FlapSetting` recibía `AircraftIcao` vacío y devolvía
+        /// `FLAPS 100%` en vez de `FLAPS 30`, con `flaps_index` 6 ya en la traza. `VariantFromText`
+        /// ya conoce `777F → B77F`; esta es la única puerta para que el nombre del avión y la
+        /// etiqueta de flaps salgan de la misma tabla.
+        ///
+        /// Si no hay familia etiquetable devuelve `null`: el llamante enseña el porcentaje, nunca
+        /// un marcado inventado.
+        /// </summary>
+        internal static string ResolveFamily(string simAtcModel, string simTitle, string simModel)
+        {
+            string atc = (simAtcModel ?? string.Empty).Trim().ToUpperInvariant();
+            if (atc.Length > 0 && atc != AircraftTypeMatch.Unknown && BandsFor(atc) != null)
+                return atc;
+
+            string fromTitle = AircraftTypeMatch.VariantFromText(simTitle);
+            if (fromTitle.Length > 0) return fromTitle;
+
+            string fromModel = AircraftTypeMatch.VariantFromText(simModel);
+            if (fromModel.Length > 0) return fromModel;
+
+            return null;
+        }
+
+        /// <summary>
         /// **El detente que se puede persistir, o `null` si el avión no lo publica.**
         ///
         /// El offset `0x0BFC` es un byte y **cero es un detente legítimo** (flaps arriba), así que no

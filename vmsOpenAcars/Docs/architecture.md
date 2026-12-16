@@ -3910,6 +3910,37 @@ subsume.
 un cambio real 38→50 sostenido (se anuncia a los 1,5 s con el «desde» correcto), un temblor dentro
 de la misma banda (no) y un pico que no se asienta (no).
 
+### Los detentes del 777 y la banda 8 (v1.0.23)
+
+**Síntoma.** En el PIREP `37GLbJaaaar1OLZY` (VHR649, B777F `N676VH`, MSFS 2024, v1.0.21) el
+registro decía `Flaps: 0% → 17% → 33% → 50% → 67% → 83% → 100%`: son porcentajes del recorrido del
+mando (`0x0BDC`), no las marcas del 777 (UP/1/5/15/20/25/30; 17 %, 33 %, 50 %, 67 %, 83 % y
+100 % son los sextos). El `notes` y el aterrizaje decían `FLAPS 100%` en vez de `FLAPS 30`, y
+entre `67% → 83%` (02:39:41) y el toque (02:41:26, `Flaps: 100%`) **no había línea
+`83% → 100%`** (25→30).
+
+**Tres causas y tres arreglos.**
+
+1. **El registro no usaba la marca**: `OnFlapsChanged` recibía solo porcentajes; se le añaden las
+   etiquetas (`FlapsLabel` y la última anunciada). `Log_FlapsChanged` pasa a `{0} → {1}`;
+   `Log_TakeoffFlaps` y `Log_TouchdownFlapsSpoilers` usan `FlapsLabel`. Si la familia no se
+   reconoce, `FlapsLabel` ya es `17%` y la línea sigue mostrando el porcentaje.
+2. **La banda 7 se comía el 25→30**: `FlapsScale.BandKey` iba de 78 % a 100 %; el detente 25 del
+   777 está en 83,3 % y el 30 en 100 %. Se añade la banda 8 con corte en 92 %; 83,3 y 87,5 (30 del
+   737) quedan en la 7 y el 100 % pasa a la 8. La banda del temblor (62/75 % en la 6) no cambia, y
+   el 737 gana también el 30→40.
+3. **La familia no se resolvía**: la landing traía `flaps_index: 6` (30) y `flaps_label: null`. El
+   tipo ATC (`0x0618`) era `????` y el título `777F` no encajaba en el extractor (solo `777-`). El
+   panel sí resolvía `Boeing777` por el título; `FlapSetting` no. `FlapSetting.ResolveFamily` usa
+   `AircraftTypeMatch.VariantFromText` como respaldo (`777F` → `B77F`), y lo usan
+   `FlapTrackSummary`, `LandingUploadPayload`, `AcarsReporter` y las ventanas de flare/aterrizaje.
+   `notes` y `flaps_label` pasan a `FLAPS 30`.
+
+**No cambia la nota** (99 = 100 − 3 línea central − 3 zona de toque + 5 motor único): los flaps no
+puntúan en la puerta de 1.000 ft; lo que cambia es lo que se lee. **Tests**: `FlapsScaleTests`,
+`FlapTransitionGateTests`, `FlapSettingTests`, `FlapTrackSummaryTests` con los valores reales del
+PIREP (83,3/100 y `flaps_index` 6).
+
 ### La DA de la aproximación (`Helpers/DecisionAltitude`)
 
 **Síntoma.** `01:51:46 ⚠️ BELOW MINIMUMS: 49 ft MSL < DA 50 ft`. Los 50 ft eran el TCH

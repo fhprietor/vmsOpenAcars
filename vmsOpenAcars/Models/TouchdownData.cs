@@ -20,6 +20,8 @@ namespace vmsOpenAcars.Models
         public double GForcePeak { get; set; }
         public double GForceAtTouch { get; set; }
         public double FlapsPosition { get; set; }
+        /// <summary>El detente tal como lo rotula el panel; el porcentaje con «%» si la familia no se reconoce.</summary>
+        public string FlapsLabel { get; set; } = "UP";
         public double SpoilersPosition { get; set; }
         public double GearPosition { get; set; }
         public double Eng1N1Pct { get; set; }

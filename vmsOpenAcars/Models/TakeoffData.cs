@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 
 namespace vmsOpenAcars.Models
 {
@@ -21,6 +21,8 @@ namespace vmsOpenAcars.Models
         public double Eng2Rpm { get; set; }
         public string EngineType { get; set; }
         public double FlapsPosition { get; set; }
+        /// <summary>El detente tal como lo rotula el panel; el porcentaje con «%» si la familia no se reconoce.</summary>
+        public string FlapsLabel { get; set; } = "UP";
         public double OatCelsius { get; set; }
         public double WindSpeedKt { get; set; }
         public double WindDirDeg { get; set; }

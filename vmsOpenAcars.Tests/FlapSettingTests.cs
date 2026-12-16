@@ -293,6 +293,23 @@ namespace vmsOpenAcars.Tests
         }
 
         /// <summary>
+        /// **La familia también sale del título cuando el simulador no publica el tipo ATC.** PIREP
+        /// real `37GLbJaaaar1OLZY` (B777F, MSFS 2024): `0x0618` era `????` y el título `777F`; el
+        /// panel lo resolvía por título, pero `FlapSetting` recibía `AircraftIcao` vacío y dejaba
+        /// `flaps_label` en null con `flaps_index` 6 ya en la traza.
+        /// </summary>
+        [TestMethod]
+        public void ElTituloResuelveLaFamilia_CuandoElAtcNoPublicaElTipo()
+        {
+            Assert.AreEqual("B77F", FlapSetting.ResolveFamily("????", "777F", null));
+            Assert.AreEqual("FLAPS 30", FlapSetting.Interpret(100.0, "B77F", 6).Label);
+            Assert.AreEqual("FLAPS 30", FlapSetting.Interpret(100.0, "B77F", 6).PirepText);
+
+            // Lo que publica el ATC manda sobre el título: B77L sigue siendo B77L.
+            Assert.AreEqual("B77L", FlapSetting.ResolveFamily("B77L", "777F", null));
+        }
+
+        /// <summary>
         /// **Qué detente se puede persistir y cuál no** (`FlapSetting.DetentOrNull`). El byte de
         /// `0x0BFC` tiene un 0 que es a la vez «flaps arriba» y «el addon no escribe el offset»; se
         /// desambigua cruzando el notch con el porcentaje del mando (`0x0BDC`). Lo que no se puede

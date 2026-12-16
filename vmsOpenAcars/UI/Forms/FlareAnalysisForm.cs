@@ -89,7 +89,8 @@ namespace vmsOpenAcars.UI.Forms
             // poder decir de qué avión, cuándo y con qué viento fue el vuelo aunque no haya traza
             // fina que pintar. Sin muestras devuelve un layout vacío, no lanza.
             _layout            = FlareChartLayout.Build(_samples, _record.RunwayLengthFt ?? 0.0,
-                                                        _flareTrackExists, _record.AircraftIcao);
+                                                        _flareTrackExists,
+                                                        FlapSetting.ResolveFamily(_record.AircraftIcao, _record.AircraftTitle, _record.AircraftModel));
             BuildUI();
         }
         /// <summary>Punto de medida para los tests: el gráfico, sin necesidad de enseñar la ventana.</summary>

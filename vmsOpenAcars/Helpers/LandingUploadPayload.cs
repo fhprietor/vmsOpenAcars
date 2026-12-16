@@ -113,7 +113,8 @@ namespace vmsOpenAcars.Helpers
 
             // Los flaps y el corte de potencia salen de los helpers que ya los deciden para el
             // gráfico y el PIREP: no se reimplementa ninguna regla aquí.
-            var flaps = FlapTrackSummary.Compute(trace, record.AircraftIcao);
+            var flaps = FlapTrackSummary.Compute(trace,
+                FlapSetting.ResolveFamily(record.AircraftIcao, record.AircraftTitle, record.AircraftModel));
             var power = PowerCut.Compute(trace);
 
             bool touchdownCaptured = record.LandingRateFpm != Services.ScoringService.NoLandingData;

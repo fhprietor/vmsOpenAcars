@@ -81,6 +81,21 @@ namespace vmsOpenAcars.Tests
         }
 
         [TestMethod]
+        public void B777_ElCambioDe25A30_SeAnuncia()
+        {
+            // PIREP real `37GLbJaaaar1OLZY` (B777F, MSFS 2024): el mando pasa de 83,3 % a 100 %.
+            // Con la banda 7 abierta hasta el 100 %, 83 y 100 caían en la misma y la línea 25→30
+            // no se anunciaba; la banda 8 de v1.0.23 la separa.
+            var lines = Run(
+                new Sample(0.0, 83.3),
+                new Sample(2.0, 100.0));
+
+            Assert.AreEqual(1, lines.Count, "el 25→30 del 777 tiene que anunciarse una vez");
+            Assert.AreEqual(83.3, lines[0].PreviousPercent, 0.1);
+            Assert.AreEqual(100.0, lines[0].Percent, 0.1);
+        }
+
+        [TestMethod]
         public void Despegue_DoceTransicionesEnQuinceSegundos_DejaUnaODosLineas()
         {
             // Literal del 00:59:43 al 00:59:57. Aquí el 13 % sí se sostiene más de 1,5 s

@@ -212,5 +212,26 @@ namespace vmsOpenAcars.Tests
             Assert.AreEqual("81%", s.AtThreshold.Text);
             Assert.IsNotNull(s.AtTouchdown);
         }
+
+        /// <summary>
+        /// **El 777F de `37GLbJaaaar1OLZY` con `flaps_index` 6 y el título `777F`.** El simulador no
+        /// publicó el tipo ATC, pero el detente real de la toma es 30; la familia resuelta por el
+        /// título tiene que dar la etiqueta, no `FLAPS 100%`.
+        /// </summary>
+        [TestMethod]
+        public void B777F_DelTituloYConDetente6_LaTomaEsFlaps30()
+        {
+            var trace = new List<FlareTrackPoint>
+            {
+                new FlareTrackPoint { SeqNo = 0, DistFt =  100.0, FlapsPct = 100.0, FlapsIndex = 6, OnGround = false },
+                new FlareTrackPoint { SeqNo = 1, DistFt =  -50.0, FlapsPct = 100.0, FlapsIndex = 6, OnGround = true  },
+            };
+
+            var s = FlapTrackSummary.Compute(trace, FlapSetting.ResolveFamily("????", "777F", null));
+
+            Assert.IsNotNull(s.AtTouchdown);
+            Assert.AreEqual("FLAPS 30", s.AtTouchdown.Label);
+            Assert.AreEqual("FLAPS 30", s.AtTouchdown.PirepText);
+        }
     }
 }

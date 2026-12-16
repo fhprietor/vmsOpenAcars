@@ -356,6 +356,13 @@ namespace vmsOpenAcars.Services
         // Ver `Helpers/FlapTransitionGate` para las dos secuencias reales del PIREP `l5QVxBEmJ4yOaY2O`.
         private readonly Helpers.FlapTransitionGate _flapGate = new Helpers.FlapTransitionGate();
 
+        // La etiqueta que acompañó al último cambio anunciado. `FlapsLabel` ya es la lectura actual
+        // del detente (o el porcentaje si la familia no se reconoce); el «desde» de la línea tiene
+        // que ser la etiqueta del último anunciado, no la del pico intermedio. Se siembra con la
+        // primera lectura para que un avión que arranca con flaps puestos no diga «UP → 1».
+        private string _lastAnnouncedFlapsLabel = "UP";
+        private bool _flapsLabelSeeded;
+
         // -- Categoría de planta motriz (detectada por título del avión) --
         private AircraftCategory _currentEngineCategory = AircraftCategory.Unknown;
 
@@ -569,7 +576,7 @@ namespace vmsOpenAcars.Services
         public event EventHandler<TakeoffData> TakeoffDetected;
         public event EventHandler<TouchdownData> TouchdownDetected;
         public event Action<int, int> GearChanged;
-        public event Action<double, double> FlapsChanged;
+        public event Action<double, double, string, string> FlapsChanged;
         public event Action<bool> SpoilersChanged;
         public event Action<bool> ParkingBrakeChanged;
         public event Action<bool> EnginesChanged;
@@ -1586,9 +1593,19 @@ namespace vmsOpenAcars.Services
             // aproximación (62/75/87 %) y doce en quince en el despegue, con un solo movimiento del
             // piloto; el temblor del addon ya no escribe transiciones. `Update` se llama en cada
             // ciclo de 20 Hz, así que el detente final se anuncia sin esperar a otro cambio.
+            if (!_flapsLabelSeeded)
+            {
+                _flapsLabelSeeded = true;
+                _lastAnnouncedFlapsLabel = FlapsLabel;
+            }
+
             var change = _flapGate.Update(CurrentFlapsPercent, DateTime.UtcNow);
             if (change.HasValue)
-                FlapsChanged?.Invoke(change.Value.PreviousPercent, change.Value.Percent);
+            {
+                FlapsChanged?.Invoke(change.Value.PreviousPercent, change.Value.Percent,
+                                     _lastAnnouncedFlapsLabel, FlapsLabel);
+                _lastAnnouncedFlapsLabel = FlapsLabel;
+            }
         }
 
         private void DetectSpoilersChange()
@@ -1748,6 +1765,7 @@ namespace vmsOpenAcars.Services
                 PitchDeg = CurrentPitch,
                 BankDeg = CurrentBank,
                 FlapsPosition = CurrentFlapsPercent / 100.0,
+                FlapsLabel = this.FlapsLabel,
 
                 Eng1N1Pct = Engine1Power.GetN1(),
                 Eng2N1Pct = Engine2Power.GetN1(),
@@ -1806,6 +1824,7 @@ namespace vmsOpenAcars.Services
                 GForceAtTouch = CurrentGForce,
 
                 FlapsPosition = CurrentFlapsPercent / 100.0,
+                FlapsLabel = this.FlapsLabel,
                 SpoilersPosition = CurrentSpoilersPosition,
                 AutoBrakeLabel   = AutobrakeLabel,
                 GearPosition = CurrentGearPosition,

@@ -221,7 +221,9 @@ namespace vmsOpenAcars.ViewModels
                 timeline = ThresholdToTouchdown.Compute(samples);
             }
 
-            string family = _fsuipc != null ? _fsuipc.AircraftIcao : null;
+            string family = _fsuipc != null
+                ? FlapSetting.ResolveFamily(_fsuipc.AircraftIcao, _fsuipc.AircraftTitle, _fsuipc.AircraftModel)
+                : null;
             var flaps = FlapTrackSummary.Compute(samples, family);
             var power = PowerCut.Compute(samples);
 
@@ -358,7 +360,8 @@ namespace vmsOpenAcars.ViewModels
             // La familia para etiquetar los flaps sale del **snapshot**: el `AirportIcao` que se acaba
             // de guardar en el registro es el del avión que voló, no el tipo del OFP —que puede no
             // coincidir—.
-            string flapsPirep = FlapPirepSuffix(FlapTrackSummary.Compute(pendingFlare, pendingRecord.AircraftIcao));
+            string flapsPirep = FlapPirepSuffix(FlapTrackSummary.Compute(pendingFlare,
+                FlapSetting.ResolveFamily(pendingRecord.AircraftIcao, pendingRecord.AircraftTitle, pendingRecord.AircraftModel)));
             string powerPirep = PowerCut.PirepSuffix(PowerCut.Compute(pendingFlare));
             if (!string.IsNullOrEmpty(landingWx))
             {

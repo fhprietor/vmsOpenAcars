@@ -8,6 +8,7 @@ silencio y llegaron a publicarse versiones con 5 releases de retraso.
 |---|---|---|
 | `BRIEFING.md` | **Pilotos** | Guía de usuario: configuración, flujo de vuelo, scoring, mapa, LOGBOOK |
 | `PRIMEROS_PASOS.md` | **Pilotos nuevos** | Alta en phpVMS, API key, descarga e instalación |
+| `NOTAS-PILOTOS-1.0.23.md` | **Pilotos** | Los flaps se muestran por el **detente del avión** (`1/5/15/20/25/30` en el 777) y no por el porcentaje del mando; el cambio 25→30 deja de perderse |
 | `NOTAS-PILOTOS-1.0.22.md` | **Pilotos** | La validación de posición toma las coordenadas del aeropuerto de **NavData** (con phpVMS de respaldo): se acaba el falso `YOU SHOULD BE AT ...` cuando la ficha de phpVMS está desactualizada (caso SVTM) |
 | `NOTAS-PILOTOS-1.0.21.md` | **Pilotos** | Cada línea del registro viaja con su **fase** y la **política de puntuación** del vuelo queda escrita en el PIREP. Nada cambia en la nota |
 | `NOTAS-PILOTOS-1.0.20.md` | **Pilotos** | Un fallo que podía **impedir empezar el vuelo** cuando el servidor contestaba con una respuesta vacía (ya no cuesta un vuelo), los parámetros recibidos se ven en el registro y el tope del **QNH** baja a 5 |
@@ -36,6 +37,7 @@ silencio y llegaron a publicarse versiones con 5 releases de retraso.
 | `CONTRATO-PARAMETROS-ACARS.md` | **VHOLAR / dev** | Contrato del endpoint `/api/acars/parameters`, **en vigor**: forma del JSON, **la magnitud que se pasa a cada banda** (§2.4, lo que faltaba), validación en cliente, caché y degradación. Revisión verificada `2026-12-07.3` |
 | `PARAMETROS-ADMINISTRABLES.md` | **Diseño** | Inventario de los parámetros del cliente candidatos a administrarse desde el servidor, por grupos y con su riesgo. Sin código |
 | `RESPUESTAS-INDICE.md` | **VHOLAR / dev** | Índice y convención de la serie de respuestas: numeradas, autocontenidas y sin tocar las enviadas |
+| `RESPUESTA-VMSOPENACARS-30-MANTENIMIENTO-AEROPUERTOS.md` | **VHOLAR / dev** | **30** — La tabla de aeropuertos se desactualiza: caso SVTM, propuesta de consulta a NavData **a demanda** y el reporte del ACARS como detector opcional |
 | `RESPUESTA-VMSOPENACARS-29-DUMP-ACARS-RUTA.md` | **VHOLAR / dev** | **29** — Ruta materializada verificada (41 puntos, `order` contiguo, idéntica en `/route`) y los dos cambios de la 1.0.21 en producción |
 | `RESPUESTA-VMSOPENACARS-28-DUMP-ACARS-CIERRE.md` | **VHOLAR / dev** | **28** — Cierre del hilo del dump: sin cambios en la 30, lo que se comprobará en el primer vuelo prefiliado y los dos pendientes nuestros de la 1.0.21 |
 | `RESPUESTA-VMSOPENACARS-27-DUMP-ACARS-REV29.md` | **VHOLAR / dev** | **27** — Revisión 29: fechas en `Z` y ETag verificados; la ruta materializada queda pendiente del primer vuelo; backfill y re-prefile, decididos |

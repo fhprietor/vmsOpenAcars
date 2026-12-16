@@ -2,6 +2,41 @@
 
 ---
 
+## [1.0.23] — 15/12/2026
+
+**Los detentes del 777 no salían en el registro y el paso 25→30 se perdía.** El PIREP real
+`37GLbJaaaar1OLZY` (VHR649, SKCL→MPTO, B777F `N676VH`, MSFS 2024, `vmsOpenACars/1.0.21`, nota 99)
+mostraba `Flaps: 0% → 17% → 33% → 50% → 67% → 83% → 100%`. Las marcas del 777 son UP/1/5/15/20/25/30
+y el mapeo es correcto, pero el registro publica el porcentaje del mando (sextos del recorrido) y no
+la marca. Además, la secuencia de aproximación termina en `67% → 83%` (20→25) y la siguiente
+referencia es el toque con `Flaps: 100%` (30): **falta `83% → 100%`**.
+
+- **Por qué no salía la marca**: `TelemetryCoordinator.OnFlapsChanged` recibía solo porcentajes y
+  `Log_FlapsChanged` era `{0}% → {1}%`. `FlapsLabel` (el rótulo del panel) ya se decodifica por
+  familia, pero el registro no lo usaba.
+- **Por qué se perdía el 25→30**: `FlapTransitionGate` agrupa con `FlapsScale.BandKey`. La última
+  banda iba de 78 % a 100 %: **83,3 % y 100 % caían en la misma** (banda 7). Se añade la **banda 8**
+  (corte en 92 %): 83,3 y 87,5 quedan en la 7 y el 100 % pasa a la 8. La banda del temblor no se
+  toca (62/75 % siguen juntas en la 6). Corrige también el 30→40 del 737.
+- **Por qué el aterrizaje decía `FLAPS 100%`**: los datos del aterrizaje traían `flaps_index: 6`
+  (el detente real, 30) pero `flaps_label: null`. `FlapSetting` recibía la familia de
+  `AircraftIcao`, que en este vuelo quedó en `????` (el log de arranque no tiene línea `📋 ICAO`,
+  solo `✈️ 777F`): el simulador no publicó el tipo ATC y el extractor de identidad no reconocía
+  `777F` (solo buscaba `777-`). El panel resolvía `Boeing777` por el título; `FlapSetting` no.
+  `FlapSetting.ResolveFamily` resuelve ahora con respaldo en `AircraftTypeMatch.VariantFromText`
+  (`777F` → `B77F`) y `FlapTrackSummary`/`LandingUploadPayload`/las ventanas lo usan. El `notes` y
+  `flaps_label` pasan a `FLAPS 30`.
+- **Líneas de flaps**: `Log_FlapsChanged` pasa a `{0} → {1}` con las marcas (`1 → 5`, `25 → 30`);
+  `Log_TakeoffFlaps` y `Log_TouchdownFlapsSpoilers` usan `FlapsLabel`. Con familia desconocida se
+  sigue viendo el porcentaje con `%`.
+- **No cambia la nota**: 99 = 100 − 3 (línea central) − 3 (zona de toque) + 5 (motor único); los
+  flaps no puntúan en la puerta de 1.000 ft.
+- **Tests**: `FlapsScaleTests` (banda 8), `FlapTransitionGateTests` (83,3→100 se anuncia),
+  `FlapSettingTests` (título `777F` y detente 6 → `FLAPS 30`), `FlapTrackSummaryTests` (toma 30 con
+  familia del título). Suite **1413** (1412 pasan, 1 se omite sola).
+
+---
+
 ## [1.0.22] — 15/12/2026
 
 **El aviso falso `YOU SHOULD BE AT SVTM (5.4 NM)` con el avión en el campo venía de la ficha de

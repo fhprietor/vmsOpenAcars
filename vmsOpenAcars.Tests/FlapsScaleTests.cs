@@ -80,9 +80,14 @@ namespace vmsOpenAcars.Tests
             Assert.AreEqual(0, FlapsScale.BandKey(0.0));
             Assert.AreEqual(2, FlapsScale.BandKey(25.0));
             Assert.AreEqual(4, FlapsScale.BandKey(40.0));
-            Assert.AreEqual(7, FlapsScale.BandKey(100.0));
+            Assert.AreEqual(7, FlapsScale.BandKey(83.3));
+            Assert.AreEqual(8, FlapsScale.BandKey(100.0));
             Assert.IsTrue(FlapsScale.BandKey(25.0) < FlapsScale.BandKey(40.0),
                 "el orden de las bandas es el del mando: el log ya no puede ir hacia atrás");
+            // v1.0.23: el 777 tiene el 25 en 83,3 % y el 30 en 100 %; con la última banda abierta
+            // caían juntos y el cambio 25→30 no se anunciaba (PIREP 37GLbJaaaar1OLZY).
+            Assert.AreNotEqual(FlapsScale.BandKey(83.3), FlapsScale.BandKey(100.0),
+                "la banda 8 tiene que separar el 25 del 30 del 777");
         }
 
         [TestMethod]
