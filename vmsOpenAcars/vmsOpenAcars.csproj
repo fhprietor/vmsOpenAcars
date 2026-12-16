@@ -273,6 +273,7 @@
     <Compile Include="Helpers\CabinCalloutPolicy.cs" />
     <Compile Include="Helpers\ExcursionCounter.cs" />
     <Compile Include="Helpers\SpoilersPosition.cs" />
+    <Compile Include="Helpers\StandardPressure.cs" />
     <!-- El ATR no tiene spoilers y su indicador oscila: lista de tipos que degrada sin datos. -->
     <Compile Include="Helpers\SpoilerlessAircraft.cs" />
     <!-- Una sola escala de flaps (el recorrido del mando) y el G medido del toque. -->
@@ -323,6 +324,7 @@
     <Compile Include="Helpers\FlareChartLayout.cs" />
     <!-- Flaps y potencia del aterrizaje: la compuerta traducida, el resumen de la traza y el corte. -->
     <Compile Include="Helpers\FlapSetting.cs" />
+    <Compile Include="Helpers\FlapChangePolicy.cs" />
     <Compile Include="Helpers\FlapTrackSummary.cs" />
     <Compile Include="Helpers\PowerCut.cs" />
     <Compile Include="Helpers\WindComponents.cs" />

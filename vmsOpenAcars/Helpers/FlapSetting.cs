@@ -240,6 +240,28 @@ namespace vmsOpenAcars.Helpers
         }
 
         /// <summary>
+        /// **El rótulo corto de un detente real**, el que va al panel de vuelo y al registro
+        /// (`UP`, `1`, `5`, `15`, `1+F`, `FULL`).
+        ///
+        /// El PIREP `MKal0Z40olvm8ayq` (VHR640, B777F, MSFS 2024, 1.0.23) enseñó
+        /// `Flaps: 5 → 15` al despegar aunque el mando solo llegó a 5: `FlapsLabel` se decidía
+        /// cruzando el **porcentaje** del mando contra el umbral 5460/16383, y el addon publica
+        /// el detente 5 justo por encima de esa frontera. El detente real de `0x0BFC` es 2
+        /// (`FLAPS 5`); cuando existe, manda. Sin detente o sin tabla para esa familia devuelve
+        /// `null` y el llamante conserva el decoder por porcentaje.
+        /// </summary>
+        internal static string ShortLabelForDetent(int detentIndex, string aircraftFamily)
+        {
+            var bands = BandsFor(aircraftFamily);
+            if (bands == null || detentIndex < 0 || detentIndex >= bands.Length) return null;
+
+            string label = bands[detentIndex].Label;
+            if (label.StartsWith("FLAPS ", StringComparison.Ordinal)) return label.Substring(6);
+            if (label.StartsWith("CONF ", StringComparison.Ordinal)) return label.Substring(5);
+            return label;
+        }
+
+        /// <summary>
         /// **El detente que se puede persistir, o `null` si el avión no lo publica.**
         ///
         /// El offset `0x0BFC` es un byte y **cero es un detente legítimo** (flaps arriba), así que no

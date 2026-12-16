@@ -53,6 +53,13 @@ namespace vmsOpenAcars.Services
         private readonly Offset<long> _latOffset = new Offset<long>(0x0560);
         private readonly Offset<long> _lonOffset = new Offset<long>(0x0568);
         private readonly Offset<long> _altOffset = new Offset<long>(0x0570);
+        // La lectura del altímetro (indicada) y la altitud de presión son la alternativa a
+        // `0x0330` cuando el addon no actualiza el Kohlsman al pulsar STD: en el PIREP
+        // `MKal0Z40olvm8ayq` (VHR640, B777F) el piloto pasó a STD a ~17.500 ft y el cliente seguía
+        // leyendo 1007 hPa (el QNH de MPTO) a 19.000 ft, penalizando −5. `0x3324` es la indicada
+        // (pies) y `0x34B0` la altitud de presión (doble, metros); en STD coinciden.
+        private readonly Offset<int> _altimeterReadingOffset = new Offset<int>(0x3324);
+        private readonly Offset<double> _pressureAltitudeOffset = new Offset<double>(0x34B0);
         private readonly Offset<uint> _headingOffset = new Offset<uint>(0x0580);
 
         // ---- Velocidades ----
@@ -147,10 +154,19 @@ namespace vmsOpenAcars.Services
 
         // ---- Controles ----
         private readonly Offset<int> _gearOffset = new Offset<int>(0x0BE8);
-        // 0x0BD8 · INT32 · SPOILERS RIGHT POSITION — **posición** 0–16383 según la tabla de FSUIPC7, no
-        // un booleano: leerla con `> 0` hacía que el 0,006 % de recorrido (una cuenta del indicador)
-        // contara como «EXTENDIDOS».
-        private readonly Offset<int> _spoilersOffset = new Offset<int>(0x0BD8);
+        // 0x0BD0 · INT32 · SPOILERS HANDLE POSITION — el mando del piloto.
+        // 0x0BD4 · INT32 · SPOILERS LEFT POSITION.
+        // 0x0BD8 · INT32 · SPOILERS RIGHT POSITION — **posición** 0–16383 según la tabla de FSUIPC7,
+        // no un booleano: leerla con `> 0` hacía que el 0,006 % de recorrido (una cuenta del
+        // indicador) contara como «EXTENDIDOS».
+        // En el PIREP `MKal0Z40olvm8ayq` (VHR640, B777F) solo la derecha (>10 %) disparó cuatro
+        // «Spoilers: DEPLOYED» en el ascenso sin que el piloto tocara el speedbrake: son los
+        // spoilers de alabeo del 777, que se mueven en los virajes. El evento y el estado usan el
+        // mando (`0x0BD0`) o las dos superficies a la vez; el despliegue automático de la toma se
+        // conserva porque va al 100 % (`SpoilersPosition.FullDeploymentFraction`).
+        private readonly Offset<int> _spoilersHandleOffset = new Offset<int>(0x0BD0);
+        private readonly Offset<int> _spoilersLeftOffset = new Offset<int>(0x0BD4);
+        private readonly Offset<int> _spoilersRightOffset = new Offset<int>(0x0BD8);
         // 0x0BCC · INT32 · SPOILERS ARMED — «arm for auto deployment». **No** se usa para decidir si
         // están desplegados: armar antes de aterrizar es lo normal, y contarlo como despliegue era la
         // otra mitad del parpadeo (v0.9.50).
@@ -427,6 +443,10 @@ namespace vmsOpenAcars.Services
         public double CurrentLatitude { get; private set; }
         public double CurrentLongitude { get; private set; }
         public double CurrentAltitudeFeet { get; private set; }
+        /// <summary>Lectura del altímetro (indicada, 0x3324), en pies.</summary>
+        public double CurrentAltimeterFeet { get; private set; }
+        /// <summary>Altitud de presión (0x34B0, doble en metros), ya convertida a pies.</summary>
+        public double CurrentPressureAltitudeFeet { get; private set; }
         public double CurrentRadarAltitudeFeet { get; private set; }
         /// <summary>Terrain elevation below the aircraft in feet (FSUIPC 0x0020).</summary>
         public double CurrentGroundAltitudeFeet { get; private set; }
@@ -445,6 +465,11 @@ namespace vmsOpenAcars.Services
         public double CurrentFuelLbs { get; private set; }
         /// <summary>QNH seleccionado en el altímetro del avión, en hPa. Calculado desde offset 0x0330.</summary>
         public double AircraftQnhMb { get; private set; }
+        /// <summary>
+        /// El altímetro está en presión estándar aunque `0x0330` no lo refleje: se decide comparando
+        /// la indicada con la altitud de presión en <see cref="Helpers.StandardPressure"/>.
+        /// </summary>
+        public bool AircraftStdPressureApplied { get; private set; }
 
         // ---- COM1 / NAV1 ----
         /// <summary>COM1 active frequency in MHz (e.g. 118.5). 0 when not connected.</summary>
@@ -981,6 +1006,7 @@ namespace vmsOpenAcars.Services
 
                 // ── Meteorología ──────────────────────────────────────────────
                 AircraftQnhMb = aircraftQnhMb,
+                StdPressureApplied = AircraftStdPressureApplied,
                 OatCelsius    = CurrentOatCelsius,
 
                 // ── COM1 / NAV1 ───────────────────────────────────────────────
@@ -1039,6 +1065,10 @@ namespace vmsOpenAcars.Services
             CurrentLatitude = DecodeLatitude(_latOffset.Value);
             CurrentLongitude = DecodeLongitude(_lonOffset.Value);
             CurrentAltitudeFeet = DecodeAltitude(_altOffset.Value);
+            CurrentAltimeterFeet = _altimeterReadingOffset.Value;
+            CurrentPressureAltitudeFeet = _pressureAltitudeOffset.Value * 3.28084;
+            AircraftStdPressureApplied = Helpers.StandardPressure.IsApplied(
+                CurrentAltimeterFeet, CurrentPressureAltitudeFeet);
             CurrentHeading = DecodeHeading(_headingOffset.Value);
 
             // 0x31E4: radio altitude in metres × 65536 → divide by 65536 first, then metres → feet
@@ -1108,9 +1138,12 @@ namespace vmsOpenAcars.Services
 // del indicador escribía una línea por rebote (`Helpers/SpoilersPosition`).
             // Y **el ATR no tiene spoilers** (`Helpers/SpoilerlessAircraft`): su indicador oscila
             // alrededor del 10 % y escribía seis pares DEPLOYED/RETRACTED en el descenso.
-            CurrentSpoilersPosition = Helpers.SpoilerlessAircraft.EffectiveFraction(
-                Helpers.SpoilersPosition.FromRaw(_spoilersOffset.Value), AircraftIcao);
-            CurrentSpoilersDeployed = Helpers.SpoilersPosition.IsDeployed(CurrentSpoilersPosition);
+            bool spoilerless = Helpers.SpoilerlessAircraft.HasNoSpoilers(AircraftIcao);
+            CurrentSpoilersPosition = spoilerless
+                ? 0.0
+                : Helpers.SpoilersPosition.FromRaw(_spoilersRightOffset.Value);
+            CurrentSpoilersDeployed = !spoilerless && Helpers.SpoilersPosition.IsDeployed(
+                _spoilersHandleOffset.Value, _spoilersLeftOffset.Value, _spoilersRightOffset.Value);
 
             // ---- Motores ----
             Engine1Power = DecodeEnginePower(_eng1N1Int.Value, (short)(_engRpmOffset.Value & 0xFFFF));
@@ -1160,9 +1193,30 @@ namespace vmsOpenAcars.Services
             // El porcentaje del recorrido del mando, en la escala única (`Helpers/FlapsScale`).
             FlapsPercent = Helpers.FlapsScale.PercentOfTravel(FlapsHandleRaw);
 
-            // Decodificar el label según la familia del avión
+            // Decodificar el label según la familia del avión.
+            // Primero el **detente real** (`0x0BFC`): el porcentaje del mando publica el detente 5
+            // del 777 justo por encima del umbral 5460/16383 y el registro decía «15» sin haber
+            // llegado (VHR640, PIREP `MKal0Z40olvm8ayq`). Si el detente no es válido o la familia
+            // no tiene tabla, se conserva el decoder por porcentaje de siempre.
             var family = DetectFlapsFamily();
-            FlapsLabel = DecodeFlapsByFamily(FlapsHandleRaw, family);
+            int? detent = FlapSetting.DetentOrNull(FlapsIndex, FlapsPercent);
+            string detentLabel = detent.HasValue
+                ? FlapSetting.ShortLabelForDetent(detent.Value, FlapFamilyCode(family))
+                : null;
+            FlapsLabel = detentLabel ?? DecodeFlapsByFamily(FlapsHandleRaw, family);
+        }
+
+        /// <summary>Código de familia que entiende la tabla de compuertas de `FlapSetting`.</summary>
+        private static string FlapFamilyCode(AircraftFamily family)
+        {
+            switch (family)
+            {
+                case AircraftFamily.Airbus:    return "A320";
+                case AircraftFamily.Boeing737: return "B737";
+                case AircraftFamily.Boeing747: return "B747";
+                case AircraftFamily.Boeing777: return "B777";
+                default:                       return null;
+            }
         }
 
         private AircraftFamily DetectFlapsFamily()
@@ -1602,9 +1656,12 @@ namespace vmsOpenAcars.Services
             var change = _flapGate.Update(CurrentFlapsPercent, DateTime.UtcNow);
             if (change.HasValue)
             {
-                FlapsChanged?.Invoke(change.Value.PreviousPercent, change.Value.Percent,
-                                     _lastAnnouncedFlapsLabel, FlapsLabel);
-                _lastAnnouncedFlapsLabel = FlapsLabel;
+                if (Helpers.FlapChangePolicy.ShouldAnnounce(_lastAnnouncedFlapsLabel, FlapsLabel))
+                {
+                    FlapsChanged?.Invoke(change.Value.PreviousPercent, change.Value.Percent,
+                                         _lastAnnouncedFlapsLabel, FlapsLabel);
+                    _lastAnnouncedFlapsLabel = FlapsLabel;
+                }
             }
         }
 
@@ -2448,6 +2505,11 @@ namespace vmsOpenAcars.Services
         public float Throttle_2 { get; set; }
         /// <summary>QNH seleccionado en el altímetro del avión, en hPa. 0 si FSUIPC no conectado.</summary>
         public double AircraftQnhMb { get; set; }
+        /// <summary>
+        /// El altímetro está en presión estándar (lectura del altímetro ≈ altitud de presión), aunque
+        /// `0x0330` siga publicando el QNH de salida: el caso VHR640/777F.
+        /// </summary>
+        public bool StdPressureApplied { get; set; }
         /// <summary>Outside Air Temperature in °C (FSUIPC 0x0E8C).</summary>
         public double OatCelsius { get; set; }
         /// <summary>COM1 active frequency in MHz (e.g. 118.5). 0 when not connected.</summary>

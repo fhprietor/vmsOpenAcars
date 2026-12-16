@@ -31,6 +31,14 @@ namespace vmsOpenAcars.Helpers
         /// <summary>Posición a partir de la cual se considera desplegado (10 %).</summary>
         internal const double MinDeployedFraction = 0.10;
 
+        /// <summary>
+        /// Despliegue completo de la toma: el automático va al 100 % y se conserva aunque el
+        /// addon no publique el mando (`0x0BD0`). Con esto, los spoilers de alabeo del 777 (una
+        /// sola superficie, por debajo del 90 %) no escriben «DEPLOYED» en el ascenso: el caso
+        /// del PIREP `MKal0Z40olvm8ayq` (VHR640, B777F).
+        /// </summary>
+        internal const double FullDeploymentFraction = 0.90;
+
         /// <summary>Posición 0–16383 → fracción 0,0–1,0, recortando lo que llegue fuera de rango.</summary>
         internal static double FromRaw(int raw)
         {
@@ -41,5 +49,25 @@ namespace vmsOpenAcars.Helpers
 
         /// <summary>¿La fracción indica un despliegue de verdad?</summary>
         internal static bool IsDeployed(double fraction) => fraction >= MinDeployedFraction;
+
+        /// <summary>
+        /// ¿Es un despliegue del speedbrake —y no un spoiler de alabeo—?
+        ///
+        /// Se cumple si el **mando** (`0x0BD0`) pasó del 10 %, si **las dos superficies** pasaron
+        /// del 10 % o si la derecha va al **90 %** o más (despliegue automático de la toma; el
+        /// 100 % se conserva aunque `0x0BD0` no lo publique el addon). Leer solo la derecha
+        /// hacía que una sola superficie movida por el alabeo —el 777 usa los flight spoilers
+        /// para eso— se anunciara como speedbrake.
+        /// </summary>
+        internal static bool IsDeployed(int handleRaw, int leftRaw, int rightRaw)
+        {
+            double handle = FromRaw(handleRaw);
+            double left   = FromRaw(leftRaw);
+            double right  = FromRaw(rightRaw);
+
+            return IsDeployed(handle)
+                || (IsDeployed(left) && IsDeployed(right))
+                || right >= FullDeploymentFraction;
+        }
     }
 }

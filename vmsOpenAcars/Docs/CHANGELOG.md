@@ -2,6 +2,44 @@
 
 ---
 
+## [1.0.24] — 16/12/2026
+
+**Tres falsos positivos del vuelo real VHR640 (`MKal0Z40olvm8ayq`, B777F, MPTO→SKBO,
+`vmsOpenACars/1.0.23`)**: un flap 15 que no existió, spoilers de alabeo anunciados como
+speedbrake y una penalización de STD con el avión ya en STD.
+
+- **`Flaps: 5 → 15` sin llegar a 15.** A las 11:40:51 el registro dijo `0 → 5` y a las 11:41:03
+  `5 → 15`, pero el mando solo llegó a 5. `FlapsLabel` se decidía con `DecodeFlapsByFamily` sobre
+  el **porcentaje** del mando (`0x0BDC`): el detente 5 del 777 cae junto al umbral 5460/16383
+  (33,3 %) y el addon lo publicó por encima, así que se llamó 15. El detente real (`0x0BFC`,
+  notch 2) ya se leía. **`FlapSetting.ShortLabelForDetent`** dando prioridad al notch y
+  `ReadFlaps` usándolo; sin notch válido o sin tabla para la familia se conserva el decoder por
+  porcentaje. Y `FlapChangePolicy` impide que el portero por bandas anuncie el mismo rótulo dos
+   veces cuando cruza una frontera sin cambiar de detente (`5 → 5`); con el notch 2 del 777, el
+   mando en 5 es el mismo detente antes y después. La 1.0.23 no creó el fallo: lo hizo visible al
+   publicar la etiqueta.
+- **Cuatro `Spoilers: DEPLOYED` en el ascenso sin tocar el speedbrake.** El cliente leía solo la
+  superficie **derecha** (`0x0BD8`) y llamaba desplegado a todo lo que pasara del 10 %; el 777
+  usa los flight spoilers para el alabeo y los eventos caían en virajes. Ahora
+  `SpoilersPosition.IsDeployed(handle, left, right)` exige el **mando** (`0x0BD0`), **las dos
+  superficies** o que la derecha vaya al **90 %** (el automático de la toma, que va al 100 %);
+  una sola superficie por debajo de ese 90 % ya no es un despliegue. El porcentaje del bloque del
+  toque sigue saliendo de `0x0BD8`. `SpoilerlessAircraft` sigue forzando cero en el ATR.
+- **STD a ~17.500 ft y −5 a 19.000 ft.** La línea de las 11:56:31 fue
+  `STD | Avión: 1007 hPa  STD: 1013 hPa  Δ6 hPa`; el avión ya iba en STD, pero `0x0330`
+  (Kohlsman) seguía publicando el QNH de MPTO. `StandardPressure.IsApplied` compara la **lectura
+  del altímetro** (`0x3324`, indicada) con la **altitud de presión** (`0x34B0`, doble en metros):
+  en STD coinciden; con QNH 1007 la indicada va ~180 ft por encima de la de presión. Se admite
+  hasta 60 ft (los 2 hPa del criterio) y `CheckStdPressure` registra el éxito con
+  `(STD por altitud de presión)` en vez de cobrar. Sin dato (`0`/`NaN`/infinito) no se afirma
+  nada y manda el Kohlsman de siempre. La penalización ya grabada en el PIREP VHR640 no se
+  retira.
+- **Tests**: `FlapSettingTests` (rótulo corto del notch), `SpoilersPositionTests` (alabeo de una
+  superficie, mando del speedbrake y automático de la toma) y `StandardPressureTests`
+  (indicada = presión, QNH 1007 y sin dato). Suite **1423** (1422 pasan, 1 se omite sola).
+
+---
+
 ## [1.0.23] — 15/12/2026
 
 **Los detentes del 777 no salían en el registro y el paso 25→30 se perdía.** El PIREP real

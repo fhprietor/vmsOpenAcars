@@ -38,6 +38,8 @@ namespace vmsOpenAcars.Core.Flight
         public bool   EnginesRunning;
         public double FlapsPosition;
         public double QnhMb;
+        /// <summary>El altímetro está en STD aunque el Kohlsman publicado siga en el QNH de salida.</summary>
+        public bool   StdPressureApplied;
         public double Nav1FreqMhz;
         public bool   ActivePirepPresent;
 
@@ -505,7 +507,7 @@ namespace vmsOpenAcars.Core.Flight
                 && ctx.AltitudeMsl >= (int)(OriginTransitionAltFt + 1000) && !_originQnhChecked)
             {
                 _originQnhChecked = true;
-                CheckStdPressure(ctx.QnhMb);
+                CheckStdPressure(ctx.QnhMb, ctx.StdPressureApplied);
             }
 
             // ── Transition Level ──────────────────────────────────────────────────
@@ -928,13 +930,18 @@ namespace vmsOpenAcars.Core.Flight
             // silent, matches the single-log-line behavior of a normal, non-diverted flight.
         }
 
-        internal void CheckStdPressure(double aircraftQnhMb)
+        internal void CheckStdPressure(double aircraftQnhMb, bool stdByPressure = false)
         {
             const double stdMb = 1013.25;
             double diff  = Math.Abs(aircraftQnhMb - stdMb);
             string label = $"STD | Avión: {aircraftQnhMb:F0} hPa  STD: 1013 hPa  Δ{diff:F0} hPa";
-            if (diff <= 2.0)
+            bool qnhSaysStd = diff <= 2.0;
+
+            // Segunda procedencia (VHR640): si `0x0330` se queda en el QNH de salida pero la
+            // lectura del altímetro coincide con la altitud de presión, el avión sí está en STD.
+            if (qnhSaysStd || stdByPressure)
             {
+                if (!qnhSaysStd) label += "  (STD por altitud de presión)";
                 OnLog?.Invoke(_("Log_QnhOk", label), Theme.Success);
             }
             else

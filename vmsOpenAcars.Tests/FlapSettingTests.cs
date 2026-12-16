@@ -310,6 +310,31 @@ namespace vmsOpenAcars.Tests
         }
 
         /// <summary>
+        /// **El rótulo del detente real no sale del porcentaje.** PIREP `MKal0Z40olvm8ayq` (VHR640,
+        /// B777F, MSFS 2024): el registro decía `5 → 15` al despegar pero el mando solo llegó a 5;
+        /// el detente `0x0BFC` era 2 y el umbral del 15 (`5460/16383`) queda debajo del porcentaje
+        /// que publica el addon en ese detente. Con el índice real, el rótulo es `5`.
+        /// </summary>
+        [TestMethod]
+        public void ElRotuloCortoDelDetenteUsaElIndiceReal()
+        {
+            Assert.AreEqual("UP", FlapSetting.ShortLabelForDetent(0, "B77F"));
+            Assert.AreEqual("1",  FlapSetting.ShortLabelForDetent(1, "B77F"));
+            Assert.AreEqual("5",  FlapSetting.ShortLabelForDetent(2, "B77F"));
+            Assert.AreEqual("15", FlapSetting.ShortLabelForDetent(3, "B77F"));
+            Assert.AreEqual("30", FlapSetting.ShortLabelForDetent(6, "B77F"));
+
+            Assert.AreEqual("UP",  FlapSetting.ShortLabelForDetent(0, "B738"));
+            Assert.AreEqual("40",  FlapSetting.ShortLabelForDetent(8, "B738"));
+            Assert.AreEqual("1+F", FlapSetting.ShortLabelForDetent(1, "A20N"));
+
+            // Sin tabla para esa familia o con un índice fuera de rango no se inventa el rótulo:
+            // el llamante se queda con el porcentaje.
+            Assert.IsNull(FlapSetting.ShortLabelForDetent(0, "B789"));
+            Assert.IsNull(FlapSetting.ShortLabelForDetent(7, "B77F"));
+        }
+
+        /// <summary>
         /// **Qué detente se puede persistir y cuál no** (`FlapSetting.DetentOrNull`). El byte de
         /// `0x0BFC` tiene un 0 que es a la vez «flaps arriba» y «el addon no escribe el offset»; se
         /// desambigua cruzando el notch con el porcentaje del mando (`0x0BDC`). Lo que no se puede

@@ -4,7 +4,7 @@
 
 Cliente ACARS de escritorio (Windows Forms, .NET 4.8, C# 7.3) que conecta simuladores de vuelo con aerolíneas virtuales basadas en phpVMS v7. Lee datos del simulador vía FSUIPC/XUIPC y los envía a la API REST de phpVMS.
 
-**Versión actual:** v1.0.23  
+**Versión actual:** v1.0.24  
 **IDE:** Visual Studio 2017 (compilar siempre desde el IDE, nunca desde CLI)
 
 ## Stack
@@ -717,9 +717,12 @@ El índice de archivos está en **`Docs/architecture.md`**.
 
 ## Tests
 
-`vmsOpenACars.Tests/` (proyecto hermano de `vmsOpenACars`, en la solución). **1413 tests** (1 se omite sola).
+`vmsOpenACars.Tests/` (proyecto hermano de `vmsOpenACars`, en la solución). **1423 tests** (1 se omite sola).
 **v1.0.23**: los flaps se rotulan por el detente del 777 (`1/5/15/20/25/30`) en el registro y el
 aterrizaje, y la banda 8 de `FlapsScale` separa el 25 del 30 (PIREP `37GLbJaaaar1OLZY`); detalle en
+`Docs/architecture.md`.
+**v1.0.24**: `FlapsLabel` sale del notch (`0x0BFC`) y `FlapChangePolicy` evita el `5 → 5`, los spoilers del mando/las dos superficies y
+la presión estándar se confirma con `0x3324`/`0x34B0` (PIREP `MKal0Z40olvm8ayq`); detalle en
 `Docs/architecture.md`.
 Lo que cada versión fijó en la suite —`EngineStartMonitorTests` (N2 por motor), el tipo del OFP por
 notación y el B77W, la instancia única y el WAL, el OSD pintado, `FlapsScale`, `TouchdownZonePolicy`— está

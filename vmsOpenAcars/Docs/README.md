@@ -8,6 +8,7 @@ silencio y llegaron a publicarse versiones con 5 releases de retraso.
 |---|---|---|
 | `BRIEFING.md` | **Pilotos** | Guía de usuario: configuración, flujo de vuelo, scoring, mapa, LOGBOOK |
 | `PRIMEROS_PASOS.md` | **Pilotos nuevos** | Alta en phpVMS, API key, descarga e instalación |
+| `NOTAS-PILOTOS-1.0.24.md` | **Pilotos** | Flaps por el detente real (`0x0BFC`), spoilers de alabeo sin `DEPLOYED` y STD por altitud de presión; corrige falsos positivos de VHR640 |
 | `NOTAS-PILOTOS-1.0.23.md` | **Pilotos** | Los flaps se muestran por el **detente del avión** (`1/5/15/20/25/30` en el 777) y no por el porcentaje del mando; el cambio 25→30 deja de perderse |
 | `NOTAS-PILOTOS-1.0.22.md` | **Pilotos** | La validación de posición toma las coordenadas del aeropuerto de **NavData** (con phpVMS de respaldo): se acaba el falso `YOU SHOULD BE AT ...` cuando la ficha de phpVMS está desactualizada (caso SVTM) |
 | `NOTAS-PILOTOS-1.0.21.md` | **Pilotos** | Cada línea del registro viaja con su **fase** y la **política de puntuación** del vuelo queda escrita en el PIREP. Nada cambia en la nota |

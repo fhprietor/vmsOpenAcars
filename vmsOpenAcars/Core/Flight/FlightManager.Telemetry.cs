@@ -457,6 +457,7 @@ namespace vmsOpenAcars.Core.Flight
             EnginesRunning   = _areEnginesOn,
             FlapsPosition    = data.FlapsPercent,
             QnhMb            = AircraftQnhMb,
+            StdPressureApplied = data.StdPressureApplied,
             Nav1FreqMhz      = data.Nav1FrequencyMhz,
             // Viento del simulador, solo para la Vapp informativa del registro de la compuerta.
             WindDirDeg       = data.WindDirDeg,

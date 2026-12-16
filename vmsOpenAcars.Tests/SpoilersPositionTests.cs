@@ -65,5 +65,42 @@ namespace vmsOpenAcars.Tests
             Assert.AreEqual(1.0, SpoilersPosition.FromRaw(16383), 1e-9);
             Assert.AreEqual(0.5, SpoilersPosition.FromRaw(8191), 0.001);
         }
+
+        /// <summary>
+        /// **Una sola superficie movida no es el speedbrake.** PIREP `MKal0Z40olvm8ayq` (VHR640,
+        /// B777F, MSFS 2024): cuatro pares `DEPLOYED`/`RETRACTED` en el ascenso sin que el piloto
+        /// tocara el mando; son los spoilers de alabeo del 777, que mueven una sola superficie.
+        /// </summary>
+        [TestMethod]
+        public void ElAlabeoDeUnaSolaSuperficieNoEsUnDespliegue()
+        {
+            Assert.IsFalse(SpoilersPosition.IsDeployed(0, 0, 6000), "solo la derecha al 37 %");
+            Assert.IsFalse(SpoilersPosition.IsDeployed(0, 6000, 0), "solo la izquierda al 37 %");
+            Assert.IsFalse(SpoilersPosition.IsDeployed(0, 0, 12000), "la derecha al 73 %, sin mando");
+        }
+
+        /// <summary>El mando del speedbrake manda, aunque las superficies no se lean.</summary>
+        [TestMethod]
+        public void ElMandoDelSpeedbrakeSiEsUnDespliegue()
+        {
+            Assert.IsTrue(SpoilersPosition.IsDeployed(2000, 0, 0), "mando al 12 %");
+            Assert.IsTrue(SpoilersPosition.IsDeployed(0, 6000, 6000),
+                "las dos superficies al 37 % (speedbrake manual)");
+        }
+
+        /// <summary>
+        /// El despliegue automático de la toma va al 100 % y se conserva aunque `0x0BD0` no lo
+        /// publique el addon; una sola superficie por debajo del 90 % no pasa.
+        /// </summary>
+        [TestMethod]
+        public void ElDespliegueAutomaticoDeLaTomaSeConserva()
+        {
+            int full = (int)System.Math.Ceiling(
+                SpoilersPosition.FullDeploymentFraction * SpoilersPosition.RawMax);
+
+            Assert.IsTrue(SpoilersPosition.IsDeployed(0, 0, full));
+            Assert.IsFalse(SpoilersPosition.IsDeployed(0, 0, full - 1));
+            Assert.IsTrue(SpoilersPosition.IsDeployed(0, 0, SpoilersPosition.RawMax));
+        }
     }
 }
