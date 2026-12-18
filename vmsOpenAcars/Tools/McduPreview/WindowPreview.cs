@@ -195,7 +195,7 @@ namespace McduPreview
 
             // El log de ACARS — la pantalla que más se lee.
             int logH = 214;
-            Screen(g, new Rectangle(x + 14, y, w - 28, logH), mcdu, "ACARS LOG", "TAXI OUT");
+            Screen(g, new Rectangle(x + 14, y, w - 28, logH), mcdu, "FDA-ACARS LOG", "TAXI OUT");
             LogText(g, new Rectangle(x + 14, y, w - 28, logH), mcdu);
             y += logH + 8;
 
@@ -227,8 +227,8 @@ namespace McduPreview
             // Sobre el plástico el texto va GRABADO en oscuro, como las leyendas serigrafiadas de un panel
             // de verdad: blanco sobre #93A6BD se queda en 1,9:1 y no se lee. #2F3A45 da 4,6:1.
             Color tinta = mcdu ? Ink : Color.FromArgb(220, 220, 220);
-            Print(g, "vmsOpenACars v0.9.45", r.X + 44, r.Y + 10, tinta, 10f, true);
-            Print(g, "SKBO -> SKCG   ·   FL350   ·   ACARS ACTIVO", r.X + 262, r.Y + 11,
+            Print(g, "FDA-ACARS v0.9.45", r.X + 44, r.Y + 10, tinta, 10f, true);
+            Print(g, "SKBO -> SKCG   ·   FL350   ·   FDA-ACARS ACTIVO", r.X + 262, r.Y + 11,
                   mcdu ? Ink : Color.FromArgb(120, 200, 200), 8.5f, false);
 
             int bx = r.Right - 106;
@@ -355,7 +355,7 @@ namespace McduPreview
             Rectangle lcd = Rectangle.Inflate(marco, -4, -4);
             string[][] lineas =
             {
-                new string[] { "ACARS ACTIVE — vmsOpenACars v0.9.45", "blanco" },
+                new string[] { "FDA-ACARS ACTIVE — v0.9.45", "blanco" },
                 new string[] { "SKBO -> SKCG   FL350   OFP cargado", "cuerpo" },
                 new string[] { "NavData: AIRAC 08SEP-05OCT   613 espacios aereos", "cian" },
                 new string[] { "Cabina: 7 anuncios listos", "cuerpo" },

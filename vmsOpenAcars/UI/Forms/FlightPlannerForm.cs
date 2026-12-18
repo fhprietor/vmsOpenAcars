@@ -135,7 +135,7 @@ namespace vmsOpenAcars.UI
 
         private void InitializeComponents()
         {
-            this.Text = "Flight Planner - vmsOpenAcars";
+            this.Text = "FDA-ACARS — Flight Planner";
             this.Size = new Size(900, 700);
             this.BackColor = Theme.CockpitBackground;
             this.ForeColor = Theme.MainText;

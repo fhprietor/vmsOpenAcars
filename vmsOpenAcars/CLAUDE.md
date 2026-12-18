@@ -4,7 +4,8 @@
 
 Cliente ACARS de escritorio (Windows Forms, .NET 4.8, C# 7.3) que conecta simuladores de vuelo con aerolíneas virtuales basadas en phpVMS v7. Lee datos del simulador vía FSUIPC/XUIPC y los envía a la API REST de phpVMS.
 
-**Versión actual:** v1.0.24  
+**Versión actual:** v1.1.0  
+**Marca visible:** FDA-ACARS; el nombre técnico (repo, solución, namespaces, exe/config, AppData, source_name, User-Agent y cifrado NavData) sigue siendo vmsOpenAcars.
 **IDE:** Visual Studio 2017 (compilar siempre desde el IDE, nunca desde CLI)
 
 ## Stack
@@ -105,7 +106,7 @@ sesión o de máquina**. Lo que no está en un archivo, no existe.
   `AssemblyVersion`, `AssemblyFileVersion` y **`AssemblyInformationalVersion`**. `AppInfo.Version`
   (`Core/Helpers/AppInfo.cs`) **prefiere el informativo** sobre el numérico, y ese valor es el que
   se pinta en la cabecera de la ventana, el que se escribe en el log de ACARS
-  (`vmsOpenAcars v{AppInfo.Version}`) y el que se envía a phpVMS. Subir solo los dos primeros deja
+  (`FDA-ACARS v{AppInfo.Version}`) y el que se envía a phpVMS. Subir solo los dos primeros deja
   al cliente mostrando la versión **anterior** aunque el `.exe` recién compilado tenga otro
   `FileVersion` — pasó exactamente al publicar 0.9.10, que se seguía viendo como 0.9.9.
   Comprobación: `(Get-Item bin\Release\vmsOpenAcars.exe).VersionInfo` → `ProductVersion`.
@@ -462,7 +463,7 @@ real** se anota igual: manda el vuelo a revisión.
 
 | Momento | Texto | Sev |
 |---|---|---|
-| StartFlight ok | `ACARS ACTIVE` | Success |
+| StartFlight ok | `FDA-ACARS ACTIVE` | Success |
 | TaxiOut / TakeoffRoll / Cruise / Descending / Approach / OnBlock | texto de fase | Info |
 | Touchdown | `ShowCard` — tarjeta con fpm, G, IAS/GS, actitud y hora UTC | según fpm |
 | PIREP filed | `PIREP FILED — SCORE: XX/100` | Success |
@@ -724,6 +725,7 @@ aterrizaje, y la banda 8 de `FlapsScale` separa el 25 del 30 (PIREP `37GLbJaaaar
 **v1.0.24**: `FlapsLabel` sale del notch (`0x0BFC`) y `FlapChangePolicy` evita el `5 → 5`, los spoilers del mando/las dos superficies y
 la presión estándar se confirma con `0x3324`/`0x34B0` (PIREP `MKal0Z40olvm8ayq`); detalle en
 `Docs/architecture.md`.
+**v1.1.0**: marca visible **FDA-ACARS** en pantallas/logs/mensajes; el nombre técnico y lo que lee phpVMS no cambian; detalle en Docs/CHANGELOG.md.
 Lo que cada versión fijó en la suite —`EngineStartMonitorTests` (N2 por motor), el tipo del OFP por
 notación y el B77W, la instancia única y el WAL, el OSD pintado, `FlapsScale`, `TouchdownZonePolicy`— está
 en **`Docs/CHANGELOG.md`**, que es el canónico; aquí solo vive la trampa que sigue viva.

@@ -802,7 +802,7 @@ namespace vmsOpenAcars.ViewModels
             // §3): cambiar la política a mitad de un vuelo produciría notas incoherentes. Si el documento
             // se rechaza, el scoring sigue con sus valores de compilación y se dice en el registro.
             FireAndForget.Run(LoadParametersAsync,
-                ex => OnLog?.Invoke("⚠️ Parámetros del ACARS: " + ex.Message, Theme.Warning),
+                ex => OnLog?.Invoke("⚠️ Parámetros de FDA-ACARS: " + ex.Message, Theme.Warning),
                 "carga de parámetros");
 
             // El plan cambió: los cruces del anterior no valen. Se vacían aquí y se recalculan en
@@ -1140,7 +1140,7 @@ namespace vmsOpenAcars.ViewModels
                 int    sHdg = (int)_fsuipc.CurrentHeading;
                 AcarsPosition Pos(string log) => new AcarsPosition { lat = sLat, lon = sLon, heading = sHdg, log = log, type = 2, status = "SCH", source = "vmsOpenAcars" };
                 var logs = new[] {
-                    $"vmsOpenAcars v{AppInfo.Version}",
+                    $"{AppInfo.Name} v{AppInfo.Version}",
                     SystemInfoHelper.CpuSummary, SystemInfoHelper.GpuSummary, SystemInfoHelper.OsSummary,
                     NavDataClient.IsReachable && !string.IsNullOrEmpty(NavDataClient.AiracCycle) ? $"NavData API: AIRAC {NavDataClient.AiracCycle}" : null
                 }.Where(s => !string.IsNullOrEmpty(s)).Select(Pos).ToArray();
@@ -1153,7 +1153,7 @@ namespace vmsOpenAcars.ViewModels
             _reporter.LogPlanSummary(plan);
             OnLog?.Invoke(_("FlightStarted"), Theme.Success);
             OnFlightStarted?.Invoke();
-            OnOsdMessage?.Invoke("ACARS ACTIVE", OsdSeverity.Success);
+            OnOsdMessage?.Invoke("FDA-ACARS ACTIVE", OsdSeverity.Success);
 
             _tc?.Reset();
             _reporter?.Reset();

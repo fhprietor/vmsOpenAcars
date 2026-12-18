@@ -1,4 +1,6 @@
-# Documentación de vmsOpenAcars
+# Documentación de FDA-ACARS
+
+> **Marca:** la aplicación se presenta como **FDA-ACARS**. El nombre técnico (`vmsOpenAcars`/`vmsOpenACars`) se conserva para el repo, la solución, namespaces, ejecutable/config, AppData, `source_name`, `User-Agent` y cifrado NavData (ver `CHANGELOG.md` 1.1.0).
 
 Los archivos **`.md` son la única fuente de verdad**. No se guardan artefactos generados
 (PDF, HTML, PNG, JPEG) en el repositorio: pesaban ~12,5 MB, se quedaban desactualizados en
@@ -8,6 +10,7 @@ silencio y llegaron a publicarse versiones con 5 releases de retraso.
 |---|---|---|
 | `BRIEFING.md` | **Pilotos** | Guía de usuario: configuración, flujo de vuelo, scoring, mapa, LOGBOOK |
 | `PRIMEROS_PASOS.md` | **Pilotos nuevos** | Alta en phpVMS, API key, descarga e instalación |
+| `NOTAS-PILOTOS-1.1.0.md` | **Pilotos** | La aplicación pasa a mostrarse como **FDA-ACARS** en pantallas, registros y mensajes; el nombre técnico y la configuración se conservan |
 | `NOTAS-PILOTOS-1.0.24.md` | **Pilotos** | Flaps por el detente real (`0x0BFC`), spoilers de alabeo sin `DEPLOYED` y STD por altitud de presión; corrige falsos positivos de VHR640 |
 | `NOTAS-PILOTOS-1.0.23.md` | **Pilotos** | Los flaps se muestran por el **detente del avión** (`1/5/15/20/25/30` en el 777) y no por el porcentaje del mando; el cambio 25→30 deja de perderse |
 | `NOTAS-PILOTOS-1.0.22.md` | **Pilotos** | La validación de posición toma las coordenadas del aeropuerto de **NavData** (con phpVMS de respaldo): se acaba el falso `YOU SHOULD BE AT ...` cuando la ficha de phpVMS está desactualizada (caso SVTM) |
@@ -249,7 +252,7 @@ commitean:
 pandoc BRIEFING.md -o BRIEFING.pdf
 
 # HTML autocontenido
-pandoc BRIEFING.md -s --metadata title="vmsOpenAcars — Guía del Usuario" -o BRIEFING.html
+pandoc BRIEFING.md -s --metadata title="FDA-ACARS — Guía del Usuario" -o BRIEFING.html
 ```
 
 > **Regla:** si generas un artefacto, no lo añadas a git. Un PDF commiteado envejece sin

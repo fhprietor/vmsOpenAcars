@@ -86,7 +86,7 @@ pathspecs del paso 9. Después, `git push origin master`.
 git tag v<versión>                          # ligera, como las anteriores
 git push origin v<versión>
 gh release create v<versión> --repo fhprietor/vmsOpenACars `
-   --title "vmsOpenACars v<versión>" `
+   --title "FDA-ACARS v<versión>" `
    --notes-file vmsOpenACars\Docs\NOTAS-PILOTOS-<versión>.md `
    D:\Desarrollo\proyectos\VMS\release\vmsOpenACars.zip
 ```

@@ -1,4 +1,4 @@
-# vmsOpenACars — lo que hace tu ACARS
+# FDA-ACARS — lo que hace tu ACARS
 
 Bienvenido. Esto no es una lista de cambios: es **lo que el programa hace por ti**, con especial
 atención a las partes que no vas a encontrar en un ACARS cualquiera. Si es tu primer vuelo, empieza
@@ -66,7 +66,7 @@ Todo eso se sube también a tu aerolínea, así que no es un dibujo local: es tu
 
 ### La revisión de ruta **antes** de despegar
 
-Esto nació de un caso real: un plan de SimBrief que entraba en un espacio aéreo restringido. El ACARS
+Esto nació de un caso real: un plan de SimBrief que entraba en un espacio aéreo restringido. FDA-ACARS
 lo detectó **en vuelo**, y para entonces ya no había nada que corregir.
 
 Ahora, **antes de que despegues**, el cliente revisa la ruta del plan contra los espacios aéreos

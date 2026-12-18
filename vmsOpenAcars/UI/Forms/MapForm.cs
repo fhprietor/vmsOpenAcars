@@ -51,7 +51,7 @@ namespace vmsOpenAcars.UI.Forms
 
         public MapForm()
         {
-            Text            = "vmsOpenAcars — MAP";
+            Text            = "FDA-ACARS — MAP";
             Size            = new Size(920, 660);
             MinimumSize     = new Size(600, 420);
             BackColor       = Color.FromArgb(15, 20, 25);
@@ -142,7 +142,7 @@ namespace vmsOpenAcars.UI.Forms
             };
             var lblTitle = new Label
             {
-                Text      = "vmsOpenACars — MAP",
+                Text      = "FDA-ACARS — MAP",
                 ForeColor = Color.Cyan,
                 Font      = new Font("Consolas", 9, FontStyle.Bold),
                 Location  = new Point(10, 9),
@@ -217,7 +217,7 @@ namespace vmsOpenAcars.UI.Forms
             };
             var lblTitle = new Label
             {
-                Text      = "vmsOpenAcars — MAP",
+                Text      = "FDA-ACARS — MAP",
                 ForeColor = Color.Cyan,
                 Font      = new Font("Consolas", 9, FontStyle.Bold),
                 Location  = new Point(10, 9),

@@ -3973,6 +3973,31 @@ señales que no eran lo que parecían.
    registra éxito con `(STD por altitud de presión)`. Sin dato no se afirma nada: manda el
    Kohlsman. La penalización ya grabada en el PIREP VHR640 no se retira.
 
+### Marca visible FDA-ACARS y nombre técnico (v1.1.0)
+
+La marca visible es **`FDA-ACARS`** (`AppInfo.Name`): títulos de ventana, bandeja, login, diálogos de
+error/salida/actualización, SimLink, OSD, log de arranque, cabecera del aterrizaje, notas del PIREP
+y los valores de idioma. `MainTitle` ya era `FDA-ACARS`; el resto seguía mezclando `vmsOpenAcars` y
+`ACARS` a secas. El nombre **técnico** sigue siendo `vmsOpenAcars`: repo, solución, proyectos,
+namespaces, `vmsOpenAcars.exe`, `vmsOpenACars.exe.config`, `App.Release.config`,
+`%APPDATA%\vmsOpenACars`, mutex/evento, temporales, recursos, URL de actualización y asset del zip.
+
+**Lo que no se renombra aunque aparezca en texto**, porque no es marca sino contrato técnico:
+
+- `source_name` del PIREP/landing (`vmsOpenACars/<versión>`): es la marca de procedencia que phpVMS
+  usa para distinguir un aterrizaje volado de uno rellenado. Para cambiarlo hay que coordinarlo con
+  el servidor.
+- `source` de posiciones/logs y `TaxiRouteObservation.name`: metadatos técnicos, no pantalla.
+- `User-Agent` de NavData (`vmsOpenACars/<versión>`): phpVMS lo pide para auditar quién solicita el
+  sobre.
+- Salt/AAD de `NavDataCipher` (`vmsopenacars/navdata/v1`): cambiarlo rompe el descifrado de la clave.
+- Nombre real del archivo de configuración en el aviso de arranque (`vmsOpenACars.exe.config`):
+  el piloto tiene que poder encontrarlo.
+
+La release puede titularse `FDA-ACARS v1.1.0`; repo, etiqueta, url de actualización y asset
+(`vmsOpenACars.zip`) se quedan técnicos. `AssemblyTitle`/`AssemblyProduct` son `FDA-ACARS`;
+`AssemblyCompany` sigue `vmsOpenACars` por decisión del mantenedor.
+
 ### La DA de la aproximación (`Helpers/DecisionAltitude`)
 
 **Síntoma.** `01:51:46 ⚠️ BELOW MINIMUMS: 49 ft MSL < DA 50 ft`. Los 50 ft eran el TCH

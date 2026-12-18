@@ -48,7 +48,7 @@ namespace vmsOpenAcars.Tests
 
             var notes = (string)payload["notes"];
             Assert.AreEqual(
-                "vmsOpenAcars Report - Total: 95 min, Flight: 88 min, Dist: 402.4 NM | " +
+                "FDA-ACARS Report - Total: 95 min, Flight: 88 min, Dist: 402.4 NM | " +
                 "WX LANDING: " + MetarSkbo + " | WIND 010/03 | HW -1 XW -3",
                 notes);
         }
@@ -68,7 +68,7 @@ namespace vmsOpenAcars.Tests
             });
 
             Assert.AreEqual(
-                "vmsOpenAcars Report - Total: 95 min, Flight: 88 min, Dist: 402.4 NM",
+                "FDA-ACARS Report - Total: 95 min, Flight: 88 min, Dist: 402.4 NM",
                 (string)payload["notes"]);
         }
 

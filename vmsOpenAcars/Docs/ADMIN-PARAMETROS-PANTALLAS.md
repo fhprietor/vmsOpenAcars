@@ -1,7 +1,7 @@
-# Administración de parámetros del ACARS — pantallas y catálogo de campos
+# Administración de parámetros de FDA-ACARS — pantallas y catálogo de campos
 
 **Para:** equipo de desarrollo de VHOLAR (servidor y panel)
-**De:** vmsOpenACARS
+**De:** FDA-ACARS
 **Estado:** propuesta, 05/12/2026. Complementa a `CONTRATO-PARAMETROS-ACARS.md`.
 **Objetivo:** que quien mantenga estos parámetros **no tenga que preguntarnos nada**.
 

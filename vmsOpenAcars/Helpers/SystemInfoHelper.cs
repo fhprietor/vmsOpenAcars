@@ -64,7 +64,7 @@ namespace vmsOpenAcars.Helpers
         public static string GetPrefileNotes()
         {
             var sb = new StringBuilder();
-            sb.AppendLine($"vmsOpenAcars v{AppInfo.Version}");
+            sb.AppendLine($"{AppInfo.Name} v{AppInfo.Version}");
             if (!string.IsNullOrEmpty(OsSummary))  sb.AppendLine(OsSummary);
             if (!string.IsNullOrEmpty(GpuSummary)) sb.AppendLine(GpuSummary);
             if (!string.IsNullOrEmpty(SimSummary)) sb.AppendLine(SimSummary);

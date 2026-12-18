@@ -11,7 +11,7 @@ namespace vmsOpenAcars
         public ProgressForm()
         {
             // Form
-            Text = "Actualizando vmsOpenAcars";
+            Text = "Actualizando FDA-ACARS";
             FormBorderStyle = FormBorderStyle.FixedDialog;
             ControlBox = false;
             MaximizeBox = false;

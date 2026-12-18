@@ -171,7 +171,7 @@ namespace vmsOpenAcars.UI.Forms
             InitializeButtons();
             InitializeViewModel();
             ConnectViewModelEvents();
-            _uiService?.AddLog($"vmsOpenAcars v{vmsOpenAcars.Core.Helpers.AppInfo.Version}", Theme.MainText);
+            _uiService?.AddLog($"{AppInfo.Name} v{AppInfo.Version}", Theme.MainText);
             SystemInfoHelper.Initialize();
             // Desde la 0.9.78 el informe de arranque va marcado como depuración de forma explícita:
             // son datos de diagnóstico del equipo, no eventos del vuelo, y no comparten prefijo con
@@ -276,7 +276,7 @@ namespace vmsOpenAcars.UI.Forms
                     // el resto de la inicialización depende de _viewModel.
                     MessageBox.Show(
                         "Falta configurar la aerolínea virtual.\n\n" +
-                        "Abre vmsOpenAcars.exe.config (o el diálogo SETTINGS) e introduce la " +
+                        "Abre el archivo de configuración de FDA-ACARS (vmsOpenACars.exe.config) o el diálogo SETTINGS e introduce la " +
                         "API URL y la API Key de tu phpVMS antes de iniciar la aplicación.",
                         "Configuración incompleta",
                         MessageBoxButtons.OK, MessageBoxIcon.Warning);
@@ -590,7 +590,7 @@ namespace vmsOpenAcars.UI.Forms
         private void InitializeForm()
         {
 
-            this.Text = "vmsOpenAcars - ACARS Flight Deck";
+            this.Text = $"{AppInfo.Name} — Flight Deck";
             this.Size = new Size(1024, 768);
             // El ancho mínimo sale de la barra de botones: es ella la que no puede recortarse, porque
             // el panel no tiene `AutoScroll` y lo que no quepa no se puede pulsar. Con una sola
@@ -735,8 +735,8 @@ namespace vmsOpenAcars.UI.Forms
             {
                 Icon = this.Icon,
                 Visible = true,
-                Text = "vmsOpenAcars",
-                BalloonTipTitle = "vmsOpenAcars",
+                Text = AppInfo.Name,
+                BalloonTipTitle = AppInfo.Name,
                 BalloonTipIcon = ToolTipIcon.Info,
                 ContextMenuStrip = trayMenu
             };
@@ -842,7 +842,7 @@ namespace vmsOpenAcars.UI.Forms
             };
 
             // ===== NOMBRE DE AEROLÍNEA =====
-            string airlineName = ConfigurationManager.AppSettings["airline"] ?? "vmsOpenAcars";
+            string airlineName = ConfigurationManager.AppSettings["airline"] ?? AppInfo.Name;
             lblSubTitle = new Label
             {
                 Text = airlineName,
@@ -993,7 +993,7 @@ namespace vmsOpenAcars.UI.Forms
                     _viewModel?.OnTaxiGuidanceSettingChanged(enabled);
                 if (settingsForm.ShowDialog(this) == DialogResult.OK)
                 {
-                    string airline = ConfigurationManager.AppSettings["airline"] ?? "vmsOpenAcars";
+                    string airline = ConfigurationManager.AppSettings["airline"] ?? AppInfo.Name;
                     lblSubTitle.Text = airline;
                     RefreshUILanguage();
                 }
@@ -2553,7 +2553,7 @@ private void UpdateMetarPanel(MetarData[] metars)
         private void MinimizeToTray()
         {
             this.Hide();
-            _notifyIcon?.ShowBalloonTip(2000, "vmsOpenAcars", "La aplicación sigue ejecutándose.", ToolTipIcon.Info);
+            _notifyIcon?.ShowBalloonTip(2000, AppInfo.Name, "La aplicación sigue ejecutándose.", ToolTipIcon.Info);
         }
 
         private void RestoreFromTray()

@@ -39,7 +39,7 @@ namespace McduPreview
                 Screen(form, new Rectangle(14, y, Ancho - 28, 216), "FLIGHT INFORMATION", "AIRAC 08SEP-05OCT",
                        ContenidoInfo(), 4);
                 y += 224;
-                Screen(form, new Rectangle(14, y, Ancho - 28, 208), "ACARS LOG", "TAXI OUT",
+                Screen(form, new Rectangle(14, y, Ancho - 28, 208), "FDA-ACARS LOG", "TAXI OUT",
                        ContenidoLog(), 9);
                 y += 216;
                 int mitad = (Ancho - 28 - 10) / 2;
@@ -69,9 +69,9 @@ namespace McduPreview
             pnl.SetBounds(0, y, Ancho, alto);
             form.Controls.Add(pnl);
 
-            pnl.Controls.Add(Etiqueta("vmsOpenACars v0.9.45", 44, 12, 10f, FontStyle.Bold, McduPalette.Ink,
+            pnl.Controls.Add(Etiqueta("FDA-ACARS v0.9.45", 44, 12, 10f, FontStyle.Bold, McduPalette.Ink,
                                       McduPalette.ChassisHigh));
-            pnl.Controls.Add(Etiqueta("SKBO -> SKCG   ·   FL350   ·   ACARS ACTIVO", 262, 14, 8.5f,
+            pnl.Controls.Add(Etiqueta("SKBO -> SKCG   ·   FL350   ·   FDA-ACARS ACTIVO", 262, 14, 8.5f,
                                       FontStyle.Regular, McduPalette.Ink, McduPalette.ChassisHigh));
 
             int bx = Ancho - 146;
@@ -222,7 +222,7 @@ namespace McduPreview
         {
             return new string[][]
             {
-                new string[] { "ACARS ACTIVE — vmsOpenACars v0.9.45" },
+                new string[] { "FDA-ACARS ACTIVE — v0.9.45" },
                 new string[] { "SKBO -> SKCG   FL350   OFP cargado" },
                 new string[] { "NavData: AIRAC 08SEP-05OCT   613 espacios aereos" },
                 new string[] { "Cabina: 7 anuncios listos" },

@@ -4,6 +4,12 @@ namespace vmsOpenAcars.Core.Helpers
 {
     public static class AppInfo
     {
+        /// <summary>
+        /// Marca visible de la aplicación. El nombre técnico (repo, solución, namespaces, exe y
+        /// configuración) sigue siendo `vmsOpenAcars`; pantallas, logs y mensajes usan esta marca.
+        /// </summary>
+        public const string Name = "FDA-ACARS";
+
         private static string _version;
 
         /// <summary>

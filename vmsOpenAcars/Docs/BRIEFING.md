@@ -1,11 +1,11 @@
-# vmsOpenAcars — Guía del Usuario
+# FDA-ACARS — Guía del Usuario
 
 **Versión 1.0.3**
 
 > **Primer vuelo:** lo tienes paso a paso, con el login y el caso de quien viene de CrewSystem, en
 > [`GUIA-PILOTO-PRIMEROS-PASOS.md`](GUIA-PILOTO-PRIMEROS-PASOS.md). Esta guía es la referencia completa.
 
-vmsOpenAcars es un cliente ACARS de escritorio para simuladores de vuelo en PC bajo Windows que conecta tu simulador con aerolíneas virtuales basadas en phpVMS 7. Lee los datos del simulador en tiempo real via FSUIPC/XUIPC, detecta automáticamente las fases de vuelo, califica tu actuación con 17 criterios de scoring y envía el PIREP al servidor de tu aerolínea.
+FDA-ACARS es un cliente ACARS de escritorio para simuladores de vuelo en PC bajo Windows que conecta tu simulador con aerolíneas virtuales basadas en phpVMS 7. Lee los datos del simulador en tiempo real via FSUIPC/XUIPC, detecta automáticamente las fases de vuelo, califica tu actuación con 17 criterios de scoring y envía el PIREP al servidor de tu aerolínea.
 
 ---
 
@@ -36,7 +36,7 @@ vmsOpenAcars es un cliente ACARS de escritorio para simuladores de vuelo en PC b
 
 ### Simuladores compatibles
 
-vmsOpenAcars se comunica con el simulador a través de **FSUIPC**, por lo que es compatible con todos los simuladores que soporta dicha librería:
+FDA-ACARS se comunica con el simulador a través de **FSUIPC**, por lo que es compatible con todos los simuladores que soporta dicha librería:
 
 | Simulador | Versión de FSUIPC requerida |
 |---|---|
@@ -72,7 +72,7 @@ y a partir de ahí el cliente arranca directo. Si algún día cambias la contras
 phpVMS, borra `%APPDATA%\vmsOpenACars` y vuelve a entrar.
 
 > **Si vienes de CrewSystem** tu cuenta ya existe, pero **no tienes contraseña**. Antes de abrir el
-> ACARS entra en https://vholar.co/login, pide el enlace con el email que tienes en la aerolínea y
+> FDA-ACARS entra en https://vholar.co/login, pide el enlace con el email que tienes en la aerolínea y
 > crea una. Los cuatro pasos están en [`GUIA-PILOTO-PRIMEROS-PASOS.md`](GUIA-PILOTO-PRIMEROS-PASOS.md).
 
 ### Ajustes (SETTINGS)
@@ -156,7 +156,7 @@ Controla el overlay de notificaciones que aparece sobre el simulador.
 
 ### Sección Cabin Announcements
 
-vmsOpenAcars puede reproducir anuncios de cabina pregrabados durante las distintas fases del vuelo.
+FDA-ACARS puede reproducir anuncios de cabina pregrabados durante las distintas fases del vuelo.
 
 | Campo | Descripción |
 |---|---|
@@ -185,7 +185,7 @@ El botón **TEST** abre un menú con las 7 fases disponibles (`boarding`, `taxi_
 ├────────────────────────────────────────────────────────────────────┤
 │  [INCOMING MSG]  Log de eventos del vuelo                           │
 ├────────────────────────────────────────────────────────────────────┤
-│  [STATUS]  GPS • Conexión sim • ACARS • Aeropuerto • COM • NAV       │
+│  [STATUS]  GPS • Conexión sim • FDA-ACARS • Aeropuerto • COM • NAV       │
 ├────────────────────────────────────────────────────────────────────┤
 │  LOGIN  SETTINGS  SIMBRIEF  METAR  LOGBOOK  DISPATCH  MAP  MENU  START │
 └────────────────────────────────────────────────────────────────────┘
@@ -226,7 +226,7 @@ La barra inferior del panel muestra el estado de las reversas post-aterrizaje:
 ### 4.1 Login
 
 1. Inicia el simulador y carga tu aeronave en el aeropuerto de salida.
-2. Abre vmsOpenAcars y haz clic en **LOGIN**.
+2. Abre FDA-ACARS y haz clic en **LOGIN**.
 3. Tu nombre de piloto y aeropuerto base aparecerán en el panel STATUS.
 
 ### 4.2 Selección de vuelo con el Flight Planner
@@ -242,7 +242,7 @@ La barra inferior del panel muestra el estado de las reversas post-aterrizaje:
 
 1. Haz clic en **PLAN IN SIMBRIEF**. Se abrirá tu navegador con el dispatch pre-cargado.
 2. Ajusta lo que necesites y genera el OFP en SimBrief.
-3. Vuelve a vmsOpenAcars y haz clic en **FETCH OFP**.
+3. Vuelve a FDA-ACARS y haz clic en **FETCH OFP**.
 4. El sistema descarga y valida el plan (origen, destino, tipo, matrícula, antigüedad máx. 2 h).
 5. Si la validación pasa, haz clic en **ACCEPT** para cargar el plan.
 
@@ -309,7 +309,7 @@ A partir de **3 000 ft AGL** en fase Approach, el sistema captura un punto de tr
 
 #### Anuncios de cabina
 
-Si la aerolínea dispone de audios y los anuncios están activados en Settings, vmsOpenAcars reproduce automáticamente un chime seguido del anuncio de cabina en cada fase:
+Si la aerolínea dispone de audios y los anuncios están activados en Settings, FDA-ACARS reproduce automáticamente un chime seguido del anuncio de cabina en cada fase:
 
 | Anuncio | Trigger |
 |---|---|
@@ -390,7 +390,7 @@ El sistema monitoriza las luces durante todo el vuelo y penaliza cada incumplimi
 
 > **Excepción Beacon — switch compartido:** en aeronaves con switch único BEACON/STROBE (como el Dash 8 / Q400), encender los Strobes apaga el Beacon automáticamente. Estas aeronaves están exentas de la penalización de Beacon.
 >
-> **Excepción Beacon — Hotel Mode:** en turbohélices (ATR72 y similares), el **Hotel Mode** arranca la turbina del motor 2 como generador de tierra con la hélice bloqueada. En este modo el Beacon permanece apagado correctamente (las hélices no giran). vmsOpenAcars detecta el Hotel Mode automáticamente (`N1 > 10 %` y `Prop RPM < 50`) y suspende la verificación de Beacon hasta que la hélice comience a girar.
+> **Excepción Beacon — Hotel Mode:** en turbohélices (ATR72 y similares), el **Hotel Mode** arranca la turbina del motor 2 como generador de tierra con la hélice bloqueada. En este modo el Beacon permanece apagado correctamente (las hélices no giran). FDA-ACARS detecta el Hotel Mode automáticamente (`N1 > 10 %` y `Prop RPM < 50`) y suspende la verificación de Beacon hasta que la hélice comience a girar.
 >
 > **Hotel Mode — Blocks Off y Blocks On:** en Hotel Mode el tiempo de **Blocks Off** no se registra al arrancar el motor 2 (la hélice no gira, la aeronave no va a moverse). El registro se produce cuando el primer motor propulsor con hélice real empieza a girar y el avión inicia el rodaje. De igual forma, al llegar a puerta, si el motor 2 sigue en Hotel Mode (funcionando como generador APU), el sistema acepta la condición de **Blocks On** aunque ese motor esté técnicamente encendido — no es necesario apagar el generador de tierra antes de que el sistema detecte el fin del vuelo.
 
@@ -427,7 +427,7 @@ El QNH del altímetro se comprueba en **dos momentos distintos**:
 
 Ambas verificaciones son independientes: si fallas las dos, el score baja −10 pts. El sistema registra el resultado de cada check en el log del vuelo.
 
-> **Desvíos y regresos a origen (v0.8.8–v0.9.9):** si aterrizas en un aeropuerto distinto al destino planeado (emergencia, regreso a origen, desvío real), vmsOpenAcars lo detecta durante todo el descenso y la aproximación mediante un servicio de NavData que resuelve el aeropuerto y la pista más alineados con tu posición y rumbo — incluso entre **pistas paralelas muy cercanas** (por ejemplo 14L/14R). Al confirmar el aeropuerto real, el check de QNH usa el de ese aeropuerto (no el del destino planeado), la altitud AGL/el registro del aterrizaje también se recalculan contra el aeropuerto real, y el PIREP final se registra con el aeropuerto de llegada correcto. Si durante un giro de la STAR el avión solo cruza cerca de otro aeródromo sin acercarse realmente a él, vmsOpenAcars ya no lo confunde con un desvío genuino — y si aun así llegara a marcarlo por error, se autocorrige en cuanto vuelve a confirmar tu destino planeado. Desde la **v0.9.9** el aviso exige además que el aeródromo esté de verdad en tu senda de descenso (no solo con un rumbo parecido), que su pista te tenga alineado en final y que esté más cerca que tu destino; la coincidencia tiene que repetirse en sondeos consecutivos, y si tu llegada planificada pasa por esa zona no se anuncia ningún desvío.
+> **Desvíos y regresos a origen (v0.8.8–v0.9.9):** si aterrizas en un aeropuerto distinto al destino planeado (emergencia, regreso a origen, desvío real), FDA-ACARS lo detecta durante todo el descenso y la aproximación mediante un servicio de NavData que resuelve el aeropuerto y la pista más alineados con tu posición y rumbo — incluso entre **pistas paralelas muy cercanas** (por ejemplo 14L/14R). Al confirmar el aeropuerto real, el check de QNH usa el de ese aeropuerto (no el del destino planeado), la altitud AGL/el registro del aterrizaje también se recalculan contra el aeropuerto real, y el PIREP final se registra con el aeropuerto de llegada correcto. Si durante un giro de la STAR el avión solo cruza cerca de otro aeródromo sin acercarse realmente a él, FDA-ACARS ya no lo confunde con un desvío genuino — y si aun así llegara a marcarlo por error, se autocorrige en cuanto vuelve a confirmar tu destino planeado. Desde la **v0.9.9** el aviso exige además que el aeródromo esté de verdad en tu senda de descenso (no solo con un rumbo parecido), que su pista te tenga alineado en final y que esté más cerca que tu destino; la coincidencia tiene que repetirse en sondeos consecutivos, y si tu llegada planificada pasa por esa zona no se anuncia ningún desvío.
 >
 > **Sobre el aviso de QNH en tiempo real:** si ves una advertencia de QNH durante el descenso, puede tratarse de un aviso *provisional* — todavía no sabemos con certeza a qué aeropuerto te diriges cuando ese check ocurre. La penalización solo se confirma (o se revierte, si en realidad tenías el QNH correcto para tu aeropuerto real) al filear el PIREP, una vez se conoce el aeropuerto de llegada con certeza.
 
@@ -494,7 +494,7 @@ El overlay OSD (**On-Screen Display**) muestra notificaciones superpuestas al si
 
 | Momento | Mensaje | Severidad |
 |---|---|---|
-| START pulsado | `ACARS ACTIVE` | Success (verde) |
+| START pulsado | `FDA-ACARS ACTIVE` | Success (verde) |
 | Inicio de rodaje | `TAXI OUT` | Info (azul) |
 | Carrera de despegue | `TAKEOFF ROLL` | Info |
 | Crucero estabilizado | `CRUISE` | Info |
@@ -613,7 +613,7 @@ El panel lateral izquierdo (expandible con el botón `◀`/`▶`) permite cambia
 
 ### Alertas de espacios aéreos (v0.7.1)
 
-Durante el vuelo, vmsOpenAcars monitoriza los espacios aéreos de la ruta y emite tres tipos de alerta según la situación:
+Durante el vuelo, FDA-ACARS monitoriza los espacios aéreos de la ruta y emite tres tipos de alerta según la situación:
 
 | Situación | Log | OSD |
 |---|---|---|
@@ -716,4 +716,4 @@ Selecciona uno o varios vuelos y haz clic en **DELETE**. Se pedirá confirmació
 
 ---
 
-*vmsOpenAcars v0.9.16 — que tengas buen vuelo.*
+*FDA-ACARS v0.9.16 — que tengas buen vuelo.*

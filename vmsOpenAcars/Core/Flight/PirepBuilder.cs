@@ -61,7 +61,7 @@ namespace vmsOpenAcars.Core.Flight
             // campos personalizados que phpVMS creó en `pirep_fields`, y uno nuevo exige que lo cree
             // él — mandar una clave que no existe no da error, se ignora en silencio. La línea se
             // compone en `AcarsReporter` desde el snapshot del touchdown y aquí solo se concatena.
-            string notes = $"vmsOpenAcars Report - Total: {a.TotalFlightTimeMinutes} min, " +
+            string notes = $"FDA-ACARS Report - Total: {a.TotalFlightTimeMinutes} min, " +
                            $"Flight: {a.ActualFlightTimeMinutes} min, Dist: {a.TotalDistanceNm:F1} NM";
 
             // **La revision de los parametros va al PIREP** (`CONTRATO-PARAMETROS-ACARS` §7): es lo que

@@ -5,11 +5,11 @@ using System.Runtime.InteropServices;
 // General Information about an assembly is controlled through the following
 // set of attributes. Change these attribute values to modify the information
 // associated with an assembly.
-[assembly: AssemblyTitle("vmsOpenAcars")]
-[assembly: AssemblyDescription("Open source ACARS client for phpVMS 7")]
+[assembly: AssemblyTitle("FDA-ACARS")]
+[assembly: AssemblyDescription("FDA-ACARS — Open source ACARS client for phpVMS 7")]
 [assembly: AssemblyConfiguration("")]
 [assembly: AssemblyCompany("vmsOpenAcars")]
-[assembly: AssemblyProduct("vmsOpenAcars")]
+[assembly: AssemblyProduct("FDA-ACARS")]
 [assembly: AssemblyCopyright("Copyright © 2026 Franklin Prieto. Released under MIT License")]
 [assembly: AssemblyTrademark("")]
 [assembly: AssemblyCulture("")]
@@ -37,9 +37,9 @@ using System.Runtime.InteropServices;
 // You can specify all the values or you can default the Build and Revision Numbers
 // by using the '*' as shown below:
 // [assembly: AssemblyVersion("1.0.*")]
-[assembly: AssemblyVersion("1.0.24.0")]
-[assembly: AssemblyFileVersion("1.0.24.0")]
+[assembly: AssemblyVersion("1.1.0.0")]
+[assembly: AssemblyFileVersion("1.1.0.0")]
 // OJO: AppInfo.Version (Core/Helpers/AppInfo.cs) prefiere ESTE atributo sobre AssemblyVersion.
 // Es lo que se pinta en el título de la ventana y lo que se envía a phpVMS. Si no se sube
 // junto con los otros dos, el cliente muestra la versión anterior aunque el binario sea nuevo.
-[assembly: AssemblyInformationalVersion("1.0.24")]
+[assembly: AssemblyInformationalVersion("1.1.0")]

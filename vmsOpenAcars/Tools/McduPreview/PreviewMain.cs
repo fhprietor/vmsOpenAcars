@@ -246,7 +246,7 @@ namespace McduPreview
             Bitmap canvas = NewCanvas(width, height);
             using (Graphics g = Graphics.FromImage(canvas))
             {
-                Text(g, "vmsOpenACars · barra principal · " + scale + ":1", margin, margin, TitleColor, 12f, true);
+                Text(g, "FDA-ACARS · barra principal · " + scale + ":1", margin, margin, TitleColor, 12f, true);
                 Text(g, "El cuerpo de la tecla es negro en las tres filas. Lo único que cambia es el color de la leyenda.",
                      margin, margin + 18, NoteColor, 9f, false);
 
@@ -369,7 +369,7 @@ namespace McduPreview
             using (Graphics g = Graphics.FromImage(canvas))
             {
                 Text(g, "La barra en la ventana (1:1, 1024 px de ancho)", margin, margin, TitleColor, 11f, true);
-                Text(g, "Arriba, el final del log ACARS; debajo, la tira de estado. A la derecha se ve el hueco que sobra.",
+                Text(g, "Arriba, el final del log de FDA-ACARS; debajo, la tira de estado. A la derecha se ve el hueco que sobra.",
                      margin, margin + 18, NoteColor, 8.5f, false);
 
                 int y = margin + titleH;
@@ -391,7 +391,7 @@ namespace McduPreview
                 g.FillRectangle(log, new Rectangle(x, top, width, logH));
             string[] lines =
             {
-                "ACARS ACTIVE — vmsOpenACars v0.9.44",
+                "FDA-ACARS ACTIVE — v0.9.44",
                 "SKBO -> SKCG   FL350   OFP cargado",
                 "NavData: AIRAC 08SEP-05OCT · 613 espacios aereos",
                 "Cabina: 7 anuncios listos",

@@ -1,4 +1,4 @@
-# Primeros pasos — vmsOpenACars
+# Primeros pasos — FDA-ACARS
 
 Esta guía es para el primer vuelo. Son cinco minutos y no hay que editar ningún fichero a mano.
 
@@ -13,18 +13,18 @@ Esta guía es para el primer vuelo. Son cinco minutos y no hay que editar ningú
 
 ## 2. Instálalo
 
-Descomprime `vmsOpenACars.zip` en una carpeta propia —por ejemplo `C:\vmsOpenACars`— y ejecuta
+Descomprime `vmsOpenACars.zip` en una carpeta propia —por ejemplo `C:\FDA-ACARS`— y ejecuta
 `vmsOpenACars.exe`. **No hace falta bajarse nada aparte**: la configuración viaja dentro del paquete
 y se instala sola la primera vez.
 
-Si ya tenías el ACARS de antes, **no borres tu carpeta**: actualiza encima y tu configuración se
+Si ya tenías FDA-ACARS de antes, **no borres tu carpeta**: actualiza encima y tu configuración se
 conserva. Lo mismo vale si descomprimes en otra carpeta: tu acceso se guarda en tu cuenta de Windows,
 así que no te volverá a pedir el login.
 
 ## 3. Si vienes de CrewSystem: primero, tu contraseña
 
 Tu cuenta **ya existe** en la web de la aerolínea, con tu mismo usuario y tu mismo email. Lo que no
-tienes es una contraseña, porque CrewSystem no la usaba. El cliente del ACARS te la va a pedir, así
+tienes es una contraseña, porque CrewSystem no la usaba. El cliente de FDA-ACARS te la va a pedir, así
 que el primer paso es crearla:
 
 1. Abre **https://vholar.co/login**
@@ -32,11 +32,11 @@ que el primer paso es crearla:
 3. Escribe **el email con el que estás en la aerolínea** y pide el enlace.
 4. Abre el correo, pon una contraseña y guárdala.
 
-Con eso ya puedes entrar en la web y en el ACARS con **el email o tu identificador de piloto**
+Con eso ya puedes entrar en la web y en FDA-ACARS con **el email o tu identificador de piloto**
 (`VHR017` sirve igual) y esa contraseña.
 
 > Si el correo no llega, mira en la carpeta de **spam** y comprueba que el email es el que tiene la
-> aerolínea. Si tampoco, escribe a tu aerolínea: no es algo que resuelva el ACARS.
+> aerolínea. Si tampoco, escribe a tu aerolínea: no es algo que resuelva FDA-ACARS.
 
 ## 4. El primer arranque: inicia sesión
 
@@ -68,7 +68,7 @@ Lo que sí conviene revisar el primer día:
 
 | Campo | Qué poner |
 |---|---|
-| **Usuario SimBrief** | Tu nombre de usuario de SimBrief, si quieres que el ACARS te traiga los planes de vuelo solo |
+| **Usuario SimBrief** | Tu nombre de usuario de SimBrief, si quieres que FDA-ACARS te traiga los planes de vuelo solo |
 | **Aerolínea** | Solo si tu aerolínea te ha dado un identificador; si no, déjalo vacío |
 | **Idioma** | `es` o `en`. Cambia los rótulos del programa |
 | **Unidades SB** | `lbs` o `kgs`, **las mismas que uses en SimBrief** |
@@ -84,10 +84,10 @@ caliente y el propio aviso te lo dice.
 
 ## 6. Tu primer vuelo
 
-1. Enciende el simulador **y el enlace** (FSUIPC o XUIPC) antes que el ACARS.
-2. Abre el ACARS: arriba tiene que poner la versión y, al conectar, que ha encontrado el simulador.
+1. Enciende el simulador **y el enlace** (FSUIPC o XUIPC) antes que FDA-ACARS.
+2. Abre FDA-ACARS: arriba tiene que poner la versión y, al conectar, que ha encontrado el simulador.
 3. Carga tu plan de SimBrief y elige el vuelo que te toque.
-4. Pulsa **START** cuando estés listo para rodar. A partir de ahí el ACARS apunta solo las fases, el
+4. Pulsa **START** cuando estés listo para rodar. A partir de ahí FDA-ACARS apunta solo las fases, el
    vuelo y el aterrizaje, y te avisa en pantalla de lo que va pasando.
 5. Al aparcar, cierra el vuelo y **envía el PIREP**.
 
@@ -96,14 +96,14 @@ caliente y el propio aviso te lo dice.
 - **«Usuario o contraseña incorrectos»**: si vienes de CrewSystem y no has creado la contraseña,
   hazlo primero en https://vholar.co/login. Prueba también con tu **identificador** (`VHR017`) en vez
   del email.
-- **«Tu cuenta no está activa»**: háblalo con tu aerolínea; el ACARS no puede activarla.
+- **«Tu cuenta no está activa»**: háblalo con tu aerolínea; FDA-ACARS no puede activarla.
 - **«Demasiados intentos»**: espera unos minutos. Insistir alarga el bloqueo.
 - **«No se pudo conectar» al entrar**: revisa que la URL empiece por `https://` y que sea la de tu
   aerolínea.
-- **Error de autorización nada más arrancar (401)**: actualiza el ACARS. En instalaciones nuevas con
+- **Error de autorización nada más arrancar (401)**: actualiza FDA-ACARS. En instalaciones nuevas con
   versiones anteriores a la 1.0.3, el cliente mandaba al servidor el texto de ejemplo de la plantilla.
   Con la 1.0.3 o posterior va solo.
-- **Cambiaste tu contraseña o tu clave en el perfil de phpVMS**: el ACARS deja de conectar hasta que
+- **Cambiaste tu contraseña o tu clave en el perfil de phpVMS**: FDA-ACARS deja de conectar hasta que
   vuelvas a iniciar sesión. Borra `%APPDATA%\vmsOpenACars` y arranca de nuevo.
 - **No encuentra el simulador**: casi siempre es que falta el enlace (FSUIPC7/XUIPC) o que el
   simulador está en modo ventana sin foco. El informe de arranque del registro dice por qué.

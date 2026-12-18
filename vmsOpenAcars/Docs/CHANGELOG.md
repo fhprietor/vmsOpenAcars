@@ -2,6 +2,37 @@
 
 ---
 
+## [1.1.0] — 18/12/2026
+
+**La aplicación se presenta como `FDA-ACARS`.** La marca visible se separa del nombre técnico:
+`MainTitle` ya decía `FDA-ACARS` desde hace tiempo, pero el resto de pantallas, diálogos y registros
+seguía mezclando `vmsOpenAcars`/`vmsOpenACars` y `ACARS` a secas.
+
+- **Visible**: títulos de `MainForm` (`FDA-ACARS — Flight Deck`), `MapForm` (`FDA-ACARS — MAP`),
+  `FlightPlannerForm` (`FDA-ACARS — Flight Planner`) y `ProgressForm` (`Actualizando FDA-ACARS`);
+  bandeja y globo; login; confirmación de salida; diálogos de error, SQLite, mapa, OFP, SimLink y
+  actualización; `AcarsStatus`/`AcarsCore`; nota de scoring del OSD; cabecera del aterrizaje; log de
+  arranque (`FDA-ACARS v1.1.0`), OSD (`FDA-ACARS ACTIVE`) y `PirepBuilder` (`FDA-ACARS Report`). Se
+  cambian unos 17 valores por idioma y ~20 literales de código; las claves de idioma no se renombran.
+- **Metadatos**: `AssemblyTitle`, `AssemblyProduct` y `AssemblyDescription` pasan a `FDA-ACARS`;
+  `AssemblyCompany` se queda en `vmsOpenAcars` por decisión del mantenedor.
+- **Se conserva el nombre técnico**: repo/solución/proyectos, namespaces, `vmsOpenAcars.exe`,
+  `vmsOpenACars.exe.config`, `App.Release.config`, `%APPDATA%\vmsOpenACars`, mutex/evento de
+  instancia única, carpetas temporales, nombres de recursos, URL de actualización y asset del zip.
+  El aviso de configuración menciona el nombre real del archivo (`vmsOpenACars.exe.config`).
+- **No se toca lo que phpVMS usa como procedencia/auditoría**: `source_name` del PIREP/landing
+  (`vmsOpenACars/<versión>`), `source` de posiciones/logs, `User-Agent` de NavData (phpVMS lo pide
+  para auditar quién solicita el sobre), el salt/AAD de `NavDataCipher` y `TaxiRouteObservation.name`.
+  La URL del repo en el mensaje de actualización sigue siendo `github.com/fhprietor/vmsOpenACars`.
+- **Documentación vigente**: `BRIEFING.md`, `PRIMEROS_PASOS.md`, `GUIA-PILOTO-PRIMEROS-PASOS.md`,
+  `PRESENTACION-PILOTOS.md`, `ADMIN-PARAMETROS-PANTALLAS.md`, `PUBLICA-RELEASE.md` (título de la
+  release) y `README.md` pasan a `FDA-ACARS`. Los changelogs anteriores, `architecture.md` (salvo
+  la sección nueva), las notas históricas y las respuestas ya enviadas **no se reescriben**: ahí
+  `vmsOpenAcars` es el nombre técnico o el registro de esa fecha.
+- **Sin cambios de scoring ni de telemetría**; suite **1423** (1422 pasan, 1 se omite sola).
+
+---
+
 ## [1.0.24] — 16/12/2026
 
 **Tres falsos positivos del vuelo real VHR640 (`MKal0Z40olvm8ayq`, B777F, MPTO→SKBO,
