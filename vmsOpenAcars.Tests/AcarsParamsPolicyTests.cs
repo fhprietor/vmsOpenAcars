@@ -17,7 +17,7 @@ namespace vmsOpenAcars.Tests
         [ClassInitialize]
         public static void Load(TestContext context)
         {
-            string path = Path.Combine("Fixtures", "acars-parameters-2026-12-07.json");
+            string path = Path.Combine("Fixtures", "acars-parameters-2026-12-19.json");
             Assert.IsTrue(File.Exists(path), "falta la fixture " + path);
             _parameters = AcarsParameters.Parse(File.ReadAllText(path));
             Assert.IsTrue(_parameters.Validate(out var errors), string.Join("; ", errors));
@@ -102,6 +102,52 @@ namespace vmsOpenAcars.Tests
             Assert.AreEqual(7, s.BankMaxDeg, 0.001);
             Assert.IsTrue(s.GearRequired);
             Assert.AreEqual(50, s.FlapsMinPct, 0.001);
+
+            // Circular (revisión 2026-12-19.1): cinco campos aditivos. El banqueo de la recta (7)
+            // no es el de circular (30), y el ángulo de detección (30) es otro parámetro.
+            Assert.AreEqual(400, s.GateAglCirclingFt, 0.001);
+            Assert.AreEqual(30, s.CirclingAxisDeg, 0.001);
+            Assert.AreEqual(30, s.CirclingBankMaxDeg, 0.001);
+            Assert.AreEqual(1500, s.CirclingDetectAglFt, 0.001);
+            Assert.AreEqual(10, s.CirclingDetectDwellS, 0.001);
+        }
+
+        [TestMethod]
+        public void Stabilized_SinCamposDeCircular_UsaElValorDeCompilacion()
+        {
+            // La fixture 2026-12-07.3 no traía los campos de circular: el documento viejo sigue
+            // siendo válido y el modo circular usa 400/30/30/1500/10.
+            string path = Path.Combine("Fixtures", "acars-parameters-2026-12-07.json");
+            AcarsParameters p = AcarsParameters.Parse(File.ReadAllText(path));
+            Assert.IsTrue(p.Validate(out _));
+            var s = AcarsParamsPolicy.StabilizedFrom(p.Criteria["stabilized"]);
+            Assert.AreEqual(400, s.GateAglCirclingFt, 0.001);
+            Assert.AreEqual(30, s.CirclingAxisDeg, 0.001);
+            Assert.AreEqual(30, s.CirclingBankMaxDeg, 0.001);
+            Assert.AreEqual(1500, s.CirclingDetectAglFt, 0.001);
+            Assert.AreEqual(10, s.CirclingDetectDwellS, 0.001);
+        }
+
+        [TestMethod]
+        public void Stabilized_ValoresDeCircularFueraDeRango_Degradan()
+        {
+            // El cliente no obedece a ciegas: una compuerta 0 dejaría el criterio sin evaluar y un
+            // ángulo 0 marcaría cualquier alineación como circular.
+            string path = Path.Combine("Fixtures", "acars-parameters-2026-12-19.json");
+            string json = File.ReadAllText(path)
+                .Replace("\"gate_agl_circling_ft\":400", "\"gate_agl_circling_ft\":0")
+                .Replace("\"circling_axis_deg\":30", "\"circling_axis_deg\":0")
+                .Replace("\"circling_bank_max_deg\":30", "\"circling_bank_max_deg\":-1")
+                .Replace("\"circling_detect_agl_ft\":1500", "\"circling_detect_agl_ft\":0")
+                .Replace("\"circling_detect_dwell_s\":10", "\"circling_detect_dwell_s\":0");
+            AcarsParameters p = AcarsParameters.Parse(json);
+            Assert.IsTrue(p.Validate(out _), "la estructura sigue siendo válida");
+            var s = AcarsParamsPolicy.StabilizedFrom(p.Criteria["stabilized"]);
+            Assert.AreEqual(400, s.GateAglCirclingFt, 0.001);
+            Assert.AreEqual(30, s.CirclingAxisDeg, 0.001);
+            Assert.AreEqual(30, s.CirclingBankMaxDeg, 0.001);
+            Assert.AreEqual(1500, s.CirclingDetectAglFt, 0.001);
+            Assert.AreEqual(10, s.CirclingDetectDwellS, 0.001);
         }
 
         [TestMethod]

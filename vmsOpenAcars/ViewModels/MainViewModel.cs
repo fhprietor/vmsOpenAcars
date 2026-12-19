@@ -9,6 +9,7 @@ using vmsOpenAcars.Core.Helpers;
 using vmsOpenAcars.Models;
 using vmsOpenAcars.Services;
 using vmsOpenAcars.Services.Interfaces;
+using vmsOpenAcars.Services.MobileProxy;
 using vmsOpenAcars.UI;
 using static vmsOpenAcars.Helpers.L;
 using vmsOpenAcars.UI.Forms;
@@ -41,6 +42,7 @@ namespace vmsOpenAcars.ViewModels
         private readonly ILandingLogService _landingLogService;
         private TelemetryCoordinator _tc;
         private AcarsReporter        _reporter;
+        private MobileProxyService   _mobileProxy;
 
         private readonly Dictionary<string, IvaoAtcStation> _prevAtcStations
             = new Dictionary<string, IvaoAtcStation>(StringComparer.OrdinalIgnoreCase);
@@ -163,6 +165,10 @@ namespace vmsOpenAcars.ViewModels
             _metarService            = metarService;
             _runwayService           = navDataService;
             _landingLogService       = landingLogService;
+
+            // El modo circular veta con el METAR del destino que ya mantiene `MetarService`: el
+            // mismo que ve el piloto, sin pedir otro a la red en mitad de la aproximación.
+            _flightManager.SetDestinationMetarConditionProvider(DestinationMetarCondition);
 
             SubscribeToEvents();
             WireAirspaceMonitor();
@@ -474,6 +480,26 @@ namespace vmsOpenAcars.ViewModels
             catch { }
         }
 
+        /// <summary>
+        /// Condición del METAR del aeropuerto pedido según `MetarService.CurrentMetars` (el METAR
+        /// que pinta la UI). Si no hay entrada para ese ICAO devuelve `Unknown`: solo `IMC`
+        /// explícito veta el modo circular.
+        /// </summary>
+        private MetarCondition DestinationMetarCondition(string icao)
+        {
+            if (string.IsNullOrWhiteSpace(icao) || _metarService?.CurrentMetars == null)
+                return MetarCondition.Unknown;
+
+            foreach (MetarData m in _metarService.CurrentMetars)
+            {
+                if (m == null) continue;
+                if (string.Equals(m.RequestedIcao, icao, StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(m.FetchedIcao, icao, StringComparison.OrdinalIgnoreCase))
+                    return m.Condition;
+            }
+            return MetarCondition.Unknown;
+        }
+
         private void OnRawDataUpdated(object sender, RawTelemetryData e)
         {
             _metarService?.UpdatePosition(e.Latitude, e.Longitude);
@@ -562,6 +588,93 @@ namespace vmsOpenAcars.ViewModels
             _timerCts = new CancellationTokenSource();
             var timerTask = RunTimerLoopAsync(_timerCts.Token);
             LogLnmDatabaseStatus();
+            if (AppConfig.MobileProxyEnabled) StartMobileProxy();
+        }
+
+        /// <summary>
+        /// El proxy móvil sólo se crea cuando se enciende: con el ajuste ausente (apagado) no se
+        /// genera certificado ni se abre ningún puerto. `OnMobileProxySettingChanged` lo aplica en
+        /// caliente desde Ajustes sin reiniciar la app.
+        /// </summary>
+        internal MobileProxyService MobileProxy => _mobileProxy;
+
+        internal void OnMobileProxySettingChanged(bool enabled)
+        {
+            if (enabled) StartMobileProxy();
+            else StopMobileProxy();
+        }
+
+        private void StartMobileProxy()
+        {
+            try
+            {
+                // Si el servicio existía pero estaba apagado (o un arranque anterior falló), se
+                // reconstruye: así relee puerto/interfaz del `.config` y no reutiliza los del
+                // arranque anterior.
+                if (_mobileProxy != null && !_mobileProxy.IsRunning)
+                {
+                    _mobileProxy.Dispose();
+                    _mobileProxy = null;
+                }
+                if (_mobileProxy == null)
+                    _mobileProxy = new MobileProxyService(
+                        new FlightMobileSnapshotSource(_flightManager, _fsuipc));
+                if (!_mobileProxy.IsRunning)
+                {
+                    _mobileProxy.Start();
+                    OnLog?.Invoke(_("Log_MobileProxyStarted", _mobileProxy.Url), Theme.Success);
+                }
+            }
+            catch (Exception ex)
+            {
+                // Diagnóstico local del fallo de arranque (no viaja al móvil). Incluye el método
+                // exacto y la traza completa para distinguir puerto, certificado o clave.
+                try
+                {
+                    System.IO.File.WriteAllText(
+                        System.IO.Path.Combine(System.IO.Path.GetTempPath(),
+                            "vmsOpenACars-mobileproxy-error.txt"),
+                        DateTime.UtcNow.ToString("o") + Environment.NewLine + ex.ToString());
+                }
+                catch { /* el diagnóstico no puede tapar el aviso */ }
+                OnLog?.Invoke(_("Log_MobileProxyError", DescribeException(ex)), Theme.Warning);
+            }
+        }
+
+        /// <summary>
+        /// El tipo de la excepción, el método que falló y la cadena de causas, para que «no se pudo
+        /// iniciar» diga si fue el puerto, el certificado o el acceso a la carpeta.
+        /// </summary>
+        private static string DescribeException(Exception exception)
+        {
+            var parts = new List<string>();
+            for (Exception current = exception; current != null; current = current.InnerException)
+            {
+                string site = current.TargetSite != null && current.TargetSite.DeclaringType != null
+                    ? " [" + current.TargetSite.DeclaringType.Name + "." + current.TargetSite.Name + "]"
+                    : "";
+                parts.Add(current.GetType().Name + site + ": " + current.Message);
+            }
+            if (exception != null && !string.IsNullOrEmpty(exception.StackTrace))
+            {
+                string[] frames = exception.StackTrace.Split(
+                    new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+                if (frames.Length > 0) parts.Add("at " + frames[0].Trim());
+            }
+            return string.Join(" -> ", parts);
+        }
+
+        private void StopMobileProxy()
+        {
+            try
+            {
+                if (_mobileProxy != null && _mobileProxy.IsRunning)
+                {
+                    _mobileProxy.Stop();
+                    OnLog?.Invoke(_("Log_MobileProxyStopped"), Theme.SecondaryText);
+                }
+            }
+            catch { /* apagar el proxy nunca puede impedir cerrar la app */ }
         }
 
         private void LogLnmDatabaseStatus()
@@ -667,6 +780,7 @@ namespace vmsOpenAcars.ViewModels
 
         public void Stop()
         {
+            StopMobileProxy();
             _timerCts?.Cancel();
             _fsuipc?.Stop();
             (_metarService as IDisposable)?.Dispose();

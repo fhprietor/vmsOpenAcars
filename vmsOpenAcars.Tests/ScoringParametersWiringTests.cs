@@ -20,7 +20,7 @@ namespace vmsOpenAcars.Tests
     {
         private static string Fixture()
         {
-            string path = Path.Combine("Fixtures", "acars-parameters-2026-12-07.json");
+            string path = Path.Combine("Fixtures", "acars-parameters-2026-12-19.json");
             Assert.IsTrue(File.Exists(path), "falta la fixture " + path);
             return File.ReadAllText(path);
         }

@@ -58,6 +58,9 @@ namespace vmsOpenAcars.Core.Flight
         // ── External dependencies ─────────────────────────────────────────────────
         private IWeatherService _weatherService;
 
+        /// <summary>Reloj de la detección circular y de la gracia de luces; inyectable en tests.</summary>
+        private readonly Func<DateTime> _clock;
+
         internal void SetWeatherService(IWeatherService ws) => _weatherService = ws;
 
         // ── Per-flight config ─────────────────────────────────────────────────────
@@ -181,6 +184,25 @@ namespace vmsOpenAcars.Core.Flight
         private bool   _approachGateEvaluated;
         private double _prevApproachAgl = double.MaxValue;
 
+        /// <summary>Modo circular ya confirmado en la compuerta de recta (revisión 2026-12-19.1).</summary>
+        private bool   _circlingMode;
+        private readonly CirclingOffAxisTracker _offAxisTracker = new CirclingOffAxisTracker();
+
+        /// <summary>
+        /// Pista de aterrizaje del OFP y su eje **verdadero**. `null` en cualquiera de los dos =
+        /// sin referencia, no se detecta circular (degradar sin datos). Los fija `FlightManager`
+        /// desde el plan activo y la geometría de NavData.
+        /// </summary>
+        public string  PlannedLandingRunway;
+        public double? PlannedLandingRunwayTrueBearing;
+
+        /// <summary>
+        /// De dónde sale la condición del METAR del destino: `VMC`/`MVMC`/`IMC`/`Unknown`. Lo
+        /// cablea `MainViewModel` con `MetarService` (el mismo METAR que pinta la UI); `null` u
+        /// `Unknown` no vetan la circular, solo `IMC` explícito.
+        /// </summary>
+        public Func<string, MetarCondition> DestinationConditionProvider;
+
         // ── ILS / approach data ───────────────────────────────────────────────────
         private IlsData            _expectedIls;
         private ApproachInfo       _expectedApproach;
@@ -198,6 +220,7 @@ namespace vmsOpenAcars.Core.Flight
         public ApproachValidator(HashSet<string> beaconStrobeSharedAircraft, Func<DateTime> clock = null)
         {
             _beaconStrobeSharedAircraft = beaconStrobeSharedAircraft;
+            _clock                      = clock ?? (() => DateTime.UtcNow);
             _taxiOutLightsGrace         = new PhaseEntryGrace(TaxiOutLightsGraceSec, clock);
         }
 
@@ -333,6 +356,8 @@ namespace vmsOpenAcars.Core.Flight
         {
             _approachGateEvaluated = false;
             _prevApproachAgl       = double.MaxValue;
+            _circlingMode          = false;
+            _offAxisTracker.Reset();
         }
 
         // Reset approach-specific data (called on touch-and-go)
@@ -379,6 +404,8 @@ namespace vmsOpenAcars.Core.Flight
             AircraftIcao          = null;
             DestIcao              = null;
             EffectiveDestination  = null;
+            PlannedLandingRunway  = null;
+            PlannedLandingRunwayTrueBearing = null;
             _arrivalQnhFinalized  = false;
             _departureQnhChecked  = false;
             _takeoffLightsChecked = false;
@@ -542,19 +569,161 @@ namespace vmsOpenAcars.Core.Flight
 
             double agl = ctx.AGL;
 
-            // La compuerta depende de la clase del avión (1.0.6): **1.000 ft en jets** —el criterio de
-            // la aviación comercial por instrumentos, AC 120-71B en IMC— y **500 ft en los ligeros**,
-            // que es la compuerta real en VMC. Hasta la 1.0.5 era 1.000 para todos y castigaba a un
-            // BE58 en un circuito visual (PIREP `XwyN6293E3jBqy89`).
-            double gateAgl = StabilizedApproachGate.GateAglFt(ctx.Category);
-            if (!(_prevApproachAgl > gateAgl && agl <= gateAgl))
+            // La compuerta de recta sigue dependiendo de la clase del avión (1.0.6): 1.000 ft jets y
+            // 500 ft ligeros. El modo circular (revisión 2026-12-19.1) se decide al **cruzar** esa
+            // compuerta, no antes: así un procedure turn o un vector de interceptación que todavía
+            // no está alineado no se confunde con una circular.
+            double straightGateAgl = StabilizedApproachGate.GateAglFt(ctx.Category);
+            AcarsParamsPolicy.Stabilized gate = ScoringParameters.Stabilized();
+
+            if (!_circlingMode)
             {
+                bool atStraightGate = _prevApproachAgl > straightGateAgl && agl <= straightGateAgl;
+
+                if (!atStraightGate)
+                {
+                    TrackCirclingCandidate(ctx, agl, straightGateAgl, gate);
+                    _prevApproachAgl = agl;
+                    return;
+                }
+
+                // El ILS y el respaldo de QNH se resuelven en el mismo punto que hasta ahora (la
+                // compuerta de recta), también cuando el modo acaba siendo circular: su momento no
+                // cambia y los criterios de localizador/mínimos siguen viendo el mismo estado.
+                RunIlsTuningCheck(ctx);
+                CheckArrivalQnhFallback(ctx);
+
+                double offAxisDeg;
+                MetarCondition weather;
+                if (TryConfirmCircling(ctx, gate, out offAxisDeg, out weather))
+                {
+                    _circlingMode = true;
+                    _offAxisTracker.Reset();
+                    OnLog?.Invoke(_("Log_ApproachGateCircling",
+                        offAxisDeg.ToString("F0"), PlannedLandingRunway,
+                        (int)straightGateAgl, weather.ToString(), (int)gate.GateAglCirclingFt),
+                        Theme.MainText);
+
+                    // Si el servidor publicara una compuerta circular por encima de la de recta,
+                    // al confirmar ya estaríamos por debajo: se evalúa en este ciclo en vez de
+                    // esperar un cruce que no va a ocurrir. (El default 400 < 1.000/500 no entra
+                    // por aquí.)
+                    if (agl <= gate.GateAglCirclingFt)
+                    {
+                        _approachGateEvaluated = true;
+                        EvaluateCirclingGate(ctx, gate, agl);
+                    }
+                    _prevApproachAgl = agl;
+                    return;
+                }
+
+                _approachGateEvaluated = true;
+                EvaluateStraightInGate(ctx, gate, agl);
                 _prevApproachAgl = agl;
                 return;
             }
 
-            _approachGateEvaluated = true;
+            // Modo circular ya enganchado: se espera a su compuerta (400 ft por defecto).
+            double circlingGateAgl = gate.GateAglCirclingFt;
+            if (_prevApproachAgl > circlingGateAgl && agl <= circlingGateAgl)
+            {
+                _approachGateEvaluated = true;
+                EvaluateCirclingGate(ctx, gate, agl);
+            }
+            _prevApproachAgl = agl;
+        }
 
+        /// <summary>
+        /// Rastrea la desviación respecto al eje de la **pista de aterrizaje del OFP** mientras el
+        /// avión desciende dentro de la banda de detección. Fuera de la banda, sin pista, sin eje o
+        /// en un aeropuerto distinto del planificado se reinicia: no se acumula tiempo de otra fase.
+        /// </summary>
+        private void TrackCirclingCandidate(ApproachContext ctx, double agl, double straightGateAgl,
+                                            AcarsParamsPolicy.Stabilized gate)
+        {
+            bool inBand = agl <= gate.CirclingDetectAglFt && agl > straightGateAgl;
+            bool usableRunway = !string.IsNullOrEmpty(PlannedLandingRunway)
+                             && PlannedLandingRunwayTrueBearing.HasValue
+                             && (string.IsNullOrEmpty(EffectiveDestination)
+                                 || string.Equals(EffectiveDestination, DestIcao, StringComparison.OrdinalIgnoreCase));
+
+            if (!inBand || !usableRunway)
+            {
+                _offAxisTracker.Reset();
+                return;
+            }
+
+            bool offAxis = CirclingApproachGate.IsOffAxis(
+                ctx.Heading, PlannedLandingRunwayTrueBearing.Value, gate.CirclingAxisDeg);
+            _offAxisTracker.Observe(offAxis, _clock());
+        }
+
+        /// <summary>
+        /// Confirma (o descarta) la circular en el instante de cruzar la compuerta de recta. Las
+        /// cuatro condiciones —fuera de eje, sostenimiento, sin veto IMC y con eje de pista— las
+        /// decide <see cref="CirclingApproachGate.ShouldEnterCircling"/>.
+        /// </summary>
+        private bool TryConfirmCircling(ApproachContext ctx, AcarsParamsPolicy.Stabilized gate,
+                                        out double offAxisDeg, out MetarCondition weather)
+        {
+            offAxisDeg = 0;
+            weather = MetarCondition.Unknown;
+
+            if (string.IsNullOrEmpty(PlannedLandingRunway) || !PlannedLandingRunwayTrueBearing.HasValue)
+                return false;
+
+            // La pista de referencia es la del OFP de DestIcao. Si el avión está aterrizando en un
+            // aeropuerto distinto (desvío), su eje no significa nada aquí: no se concede circular.
+            if (!string.IsNullOrEmpty(EffectiveDestination)
+                && !string.Equals(EffectiveDestination, DestIcao, StringComparison.OrdinalIgnoreCase))
+                return false;
+
+            weather = DestinationConditionProvider != null
+                ? DestinationConditionProvider(EffectiveDestination ?? DestIcao)
+                : MetarCondition.Unknown;
+
+            offAxisDeg = CirclingApproachGate.OffAxisDeg(ctx.Heading, PlannedLandingRunwayTrueBearing.Value);
+            bool offAxisAtGate = offAxisDeg > gate.CirclingAxisDeg;
+            bool sustained = _offAxisTracker.IsSustained(offAxisAtGate, _clock(), gate.CirclingDetectDwellS);
+            bool imcVeto = CirclingApproachGate.IsImcVeto(weather);
+
+            return CirclingApproachGate.ShouldEnterCircling(offAxisAtGate, sustained, imcVeto, true);
+        }
+
+        /// <summary>Chequeo de sintonía del ILS en la compuerta (1.0.5): decide si localizador y mínimos aplican.</summary>
+        private void RunIlsTuningCheck(ApproachContext ctx)
+        {
+            if (_expectedIls == null || _ilsGateChecked) return;
+            _ilsGateChecked = true;
+            double freqDelta = Math.Abs(ctx.Nav1FreqMhz - _expectedIls.FrequencyMhz);
+            if (freqDelta > ScoringParameters.IlsToleranceMhz(0.05))
+            {
+                OnLog?.Invoke(_("Log_IlsApproachSkipped",
+                    $"{ctx.Nav1FreqMhz:F2}", $"{_expectedIls.FrequencyMhz:F2}"), Theme.MainText);
+                _expectedIls  = null;
+                _daAltitudeFt = null;
+            }
+            else
+            {
+                OnLog?.Invoke(_("Log_IlsTunedOk",
+                    $"{ctx.Nav1FreqMhz:F2}", $"{_expectedIls.Course:F0}"), Theme.Success);
+            }
+        }
+
+        /// <summary>QNH de llegada provisional cuando no hay Transition Level (respaldo de siempre).</summary>
+        private void CheckArrivalQnhFallback(ApproachContext ctx)
+        {
+            string destIcao = EffectiveDestination ?? DestIcao;
+            if (DestTransitionLevelFt <= 0 && !_destQnhChecked && !string.IsNullOrEmpty(destIcao))
+            {
+                _destQnhChecked = true;
+                CheckArrivalQnhProvisionalAsync(destIcao, ctx.QnhMb).ConfigureAwait(false);
+            }
+        }
+
+        /// <summary>La compuerta de recta, con los criterios de siempre (sin cambios en su puntuación).</summary>
+        private void EvaluateStraightInGate(ApproachContext ctx, AcarsParamsPolicy.Stabilized gate, double agl)
+        {
             // La ventana de velocidad **del peso**, no la del tipo: con el Vref del plan delante,
             // [Vref − 5, Vref + 15]; sin él, la tabla por categoría de siempre. Ver
             // `Helpers/ApproachSpeedWindow` para por qué el margen de arriba es 15.
@@ -563,25 +732,6 @@ namespace vmsOpenAcars.Core.Flight
             // `ApproachSpeedWindow.Vapp`.
             int? vappKt = ApproachSpeedWindow.Vapp(VrefKt, HeadwindKt(ctx));
             int deductions = 0;
-
-            // 1. ILS tuning check — must run first so subsequent criteria know approach type
-            if (_expectedIls != null && !_ilsGateChecked)
-            {
-                _ilsGateChecked = true;
-                double freqDelta = Math.Abs(ctx.Nav1FreqMhz - _expectedIls.FrequencyMhz);
-                if (freqDelta > ScoringParameters.IlsToleranceMhz(0.05))
-                {
-                    OnLog?.Invoke(_("Log_IlsApproachSkipped",
-                        $"{ctx.Nav1FreqMhz:F2}", $"{_expectedIls.FrequencyMhz:F2}"), Theme.MainText);
-                    _expectedIls  = null;
-                    _daAltitudeFt = null;
-                }
-                else
-                {
-                    OnLog?.Invoke(_("Log_IlsTunedOk",
-                        $"{ctx.Nav1FreqMhz:F2}", $"{_expectedIls.Course:F0}"), Theme.Success);
-                }
-            }
 
             // 2. Speed
             // **Con el Vref del plan muy por debajo de la velocidad real, la velocidad no se
@@ -618,7 +768,6 @@ namespace vmsOpenAcars.Core.Flight
             //
             // **El nominal y el mínimo vienen del servidor** desde el 05/12/2026 (`stabilized`:
             // `sink_max_fpm` / `sink_min_fpm`); sin documento, los de siempre.
-            AcarsParamsPolicy.Stabilized gate = ScoringParameters.Stabilized();
             if (ExcessiveDescentTolerance.IsExcessive(ctx.VS, gate.SinkMaxFpm))
             {
                 deductions += 5;
@@ -632,13 +781,15 @@ namespace vmsOpenAcars.Core.Flight
             }
 
             // 4. Bank angle — ILS approaches only
-            // El límite es **7° para un jet** hasta la 1.0.6 y por clase desde entonces: 15° jet, 20°
-            // turbohélice, 30° pistón (el máximo del criterio real, AC 120-71B). En un avión ligero en
-            // circuito visual, 7° no es una maniobra inestable.
-            if (_expectedIls != null && Math.Abs(ctx.Bank) > StabilizedApproachGate.MaxBankDeg(ctx.Category))
+            // El límite es **7° para un jet** hasta la 1.0.6 y por clase desde entonces: 15° jet,
+            // 20° turbohélice, 30° pistón (el máximo del criterio real, AC 120-71B). En un avión
+            // ligero en circuito visual, 7° no es una maniobra inestable. El mensaje publica el
+            // límite que realmente se aplicó (hasta aquí decía siempre 7°).
+            double maxBank = StabilizedApproachGate.MaxBankDeg(ctx.Category);
+            if (_expectedIls != null && Math.Abs(ctx.Bank) > maxBank)
             {
                 deductions += 3;
-                OnLog?.Invoke(_("Log_ApproachGateBank", ctx.Bank.ToString("F1")), Theme.Warning);
+                OnLog?.Invoke(_("Log_ApproachGateBank", ctx.Bank.ToString("F1"), maxBank.ToString("F0")), Theme.Warning);
             }
 
             // 5. Pitch angle
@@ -676,16 +827,56 @@ namespace vmsOpenAcars.Core.Flight
                 OnLog?.Invoke(_("Log_ApproachGateUnstable", (int)agl, deductions, VerdictBasis(vappMin, vappMax, vappKt, speedSkipped)), Theme.Warning);
                 OnOsdMessage?.Invoke($"UNSTABILIZED  −{deductions} PTS", OsdSeverity.Critical);
             }
+        }
 
-            // QNH fallback when no Transition Level was set
-            string destIcao = EffectiveDestination ?? DestIcao;
-            if (DestTransitionLevelFt <= 0 && !_destQnhChecked && !string.IsNullOrEmpty(destIcao))
+        /// <summary>
+        /// **La compuerta circular** (revisión 2026-12-19.1): a 400 ft AGL por defecto, **sin**
+        /// velocidad ni tasa de descenso (dependen del fabricante, del peso, de la configuración,
+        /// del viento y de la destreza, y no hay ventana de final que describa un círculo). Se
+        /// evalúan alabeo —con el límite de **circular** y para todas las clases, **aunque no haya
+        /// ILS**—, cabeceo, tren y flaps.
+        /// </summary>
+        private void EvaluateCirclingGate(ApproachContext ctx, AcarsParamsPolicy.Stabilized gate, double agl)
+        {
+            int deductions = 0;
+
+            // Bank: la regla de recta solo lo evalúa con ILS; una circular no vuela una final de ILS
+            // y el límite es el de circular (30° por defecto), no el de la clase.
+            double bankMax = gate.CirclingBankMaxDeg;
+            if (Math.Abs(ctx.Bank) > bankMax)
             {
-                _destQnhChecked = true;
-                CheckArrivalQnhProvisionalAsync(destIcao, ctx.QnhMb).ConfigureAwait(false);
+                deductions += 3;
+                OnLog?.Invoke(_("Log_ApproachGateBank", ctx.Bank.ToString("F1"), bankMax.ToString("F0")), Theme.Warning);
             }
 
-            _prevApproachAgl = agl;
+            if (ctx.Pitch < gate.PitchMinDeg - 0.5 || ctx.Pitch > gate.PitchMaxDeg + 2.0)
+            {
+                deductions += 3;
+                OnLog?.Invoke(_("Log_ApproachGatePitch", ctx.Pitch.ToString("F1")), Theme.Warning);
+            }
+
+            if (gate.GearRequired && !ctx.GearDown)
+            {
+                deductions += 5;
+                OnLog?.Invoke(_("Log_ApproachGateGear"), Theme.Warning);
+            }
+
+            double flapsMin = ScoringParameters.HasDocument ? gate.FlapsMinPct : FlapsScale.StabilizedMinPercent;
+            if (ctx.FlapsPosition < flapsMin)
+            {
+                deductions += 4;
+                OnLog?.Invoke(_("Log_ApproachGateFlaps", ctx.FlapsPosition.ToString("F0")), Theme.Warning);
+            }
+
+            StabilizedDeductions = deductions;
+
+            if (deductions == 0)
+                OnLog?.Invoke(_("Log_ApproachGateCirclingOk", (int)agl), Theme.Success);
+            else
+            {
+                OnLog?.Invoke(_("Log_ApproachGateCirclingUnstable", (int)agl, deductions), Theme.Warning);
+                OnOsdMessage?.Invoke($"UNSTABILIZED  −{deductions} PTS", OsdSeverity.Critical);
+            }
         }
 
         /// <summary>

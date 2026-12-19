@@ -2,6 +2,61 @@
 
 ---
 
+## [1.1.1] — 19/12/2026
+
+**Aproximación circular y proxy móvil local (fase 1).** La aproximación circular deja de medirse con
+la compuerta de recta; además, el ACARS estrena el proxy local de solo lectura para la app Android
+**FDA-ACARS Mobile** y su prototipo. phpVMS publicó en la revisión `2026-12-19.1` los cinco campos
+del modo circular en `stabilized.params` (Respuesta 32), verificados en el cable el 19/12/2026
+(`GET /api/acars/parameters` 200, 3.056 bytes, 16 claves; 400 / 30 / 30 / 1500 / 10). El servidor ya
+está listo; esto es el lado del cliente.
+
+En una circular/visual el avión se aproxima a una pista y aterriza otra: al cruzar la compuerta de
+recta (1.000 ft jets / 500 ligeros) puede llevar más de 30° fuera del eje de la pista de aterrizaje y
+estar todavía maniobrando. El criterio anterior aplicaba ahí velocidad, descenso y alabeo de final
+(15° en jets), tres cosas que no describen un círculo; la referencia (AC 120-71B) admite 30° de
+alabeo y ni la velocidad ni la tasa de descenso tienen una ventana de final para esa maniobra.
+
+- **Detección**: más de `circling_axis_deg` (30°) entre el rumbo verdadero del avión y el eje
+  verdadero de la **pista de aterrizaje del OFP** (`DestinationRunway`; sin pista no se detecta).
+  Se mide en la banda de `circling_detect_agl_ft` (1.500 ft) a la compuerta de recta, la desviación
+  debe sostenerse `circling_detect_dwell_s` (10 s) y se **confirma al cruzar** la compuerta de recta:
+  si ya alineó (procedure turn, vector) sigue siendo una recta.
+- **Veto**: solo si el METAR del destino (el de `MetarService`, el mismo que pinta la UI) es
+  explícitamente `IMC`; `MVMC` y `Unknown` no vetan. Si el avión va a un aeropuerto distinto del
+  planificado (desvío) no se concede: el eje del OFP no significa nada allí.
+- **Efecto**: compuerta `gate_agl_circling_ft` (**400 ft**), alabeo máximo `circling_bank_max_deg`
+  (**30°**) para todas las clases y **aunque no haya ILS**; se evalúan cabeceo, tren y flaps con sus
+  límites actuales. **No** se evalúan velocidad ni tasa de descenso. Reset en go-around.
+- **Parámetros**: `AcarsParamsPolicy.Stabilized` lee los cinco campos (los defaults de compilación
+  son 400 / 30 / 30 / 1500 / 10) y degrada valores absurdos; `AcarsParameters.KnownParams` los
+  conoce, así que una revisión sin ellos (la fixture `2026-12-07`) sigue usando los defaults.
+- **Log**: entrada `🔄 COMPUERTA: MODO CIRCULAR` con ángulo, pista, altura, METAR y compuerta; veredicto
+  propio que dice que velocidad y descenso no se evaluaron. El log de banqueo publica el límite
+  aplicado (antes decía siempre «> 7°», que no era el de ninguna clase).
+- **Implementación**: `Helpers/CirclingApproachGate.cs` (helper puro y tracker con reloj inyectado),
+  `ApproachValidator.CheckStabilizedApproachGate` (confirma en la compuerta de recta y evalúa a 400),
+  `FlightManager.SyncPlannedLandingRunway` + `NavDataClient.TryGetRunways` (eje sin bloquear la
+  telemetría) y `MainViewModel.DestinationMetarCondition`.
+- **Verificación**: fixture nueva `Fixtures/acars-parameters-2026-12-19.json` (cuerpo literal del
+  cable), `CirclingApproachGateTests`, `CirclingApproachValidatorTests` y los nuevos casos de
+  `AcarsParamsPolicyTests`. Suite **1.464** (1.463 pasan, 1 se omite sola); build Debug y Release.
+  La compuerta de recta no cambia.
+
+**Proxy móvil local (fase 1) y prototipo Android.** El ACARS puede exponer en la LAN, **solo si el
+piloto lo enciende en Ajustes**, un servidor HTTPS/WSS de solo lectura para la app Android
+`FdaAcarsMobile`: `health`, `pair`, `status`, `telemetry`, `flight` y `stream` WebSocket. El
+emparejamiento es con QR de un solo uso (caduca a los 5 minutos) y huella SHA-256 del certificado;
+el certificado autofirmado se genera por instalación y el `device_token` se guarda solo como hash y
+se puede revocar. Apagado por defecto y ausente del `.config`; no se expone `vms_api_key`, ni rutas
+locales, ni `landing_log.sqlite`; no hay comandos ni escritura. El servidor y los adaptadores viven
+en `Services/MobileProxy` y `Models/Mobile`, el formulario en `MobileProxyForm` y el prototipo
+Android en `Android/FdaAcarsMobile`; añade QRCoder 1.4.3. Probado en un teléfono Android 17 el
+18/12/2026; falta guardar una traza de vuelo real para el replay (fase 2 pendiente: `plan`, logs,
+iOS). Tests: `MobileProxyServerTests` y `MobileTelemetryContractTests` con la captura real de VHR640.
+
+---
+
 ## [1.1.0] — 18/12/2026
 
 **La aplicación se presenta como `FDA-ACARS`.** La marca visible se separa del nombre técnico:

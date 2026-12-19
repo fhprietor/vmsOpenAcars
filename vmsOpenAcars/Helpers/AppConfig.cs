@@ -349,6 +349,29 @@ namespace vmsOpenAcars.Helpers
         public static bool PirepLandingAnalysisEnabled
             => GetBool("pirep_landing_analysis_enabled", true);
 
+        // ── Proxy móvil (fase 1) ──────────────────────────────────────────────────
+        // **Ausente = apagado** y no se añade a `App.Release.config`: el proxy nace apagado en
+        // todas las instalaciones y sólo se enciende desde Ajustes. El puerto y la interfaz se
+        // leen del `.config`; si faltan, el servicio elige la IPv4 local preferida y 8443.
+        private static bool _mobileProxyEnabled = GetBool("mobile_proxy_enabled", false);
+        public static bool MobileProxyEnabled
+        {
+            get => _mobileProxyEnabled;
+            set => _mobileProxyEnabled = value;
+        }
+
+        public static int MobileProxyPort
+        {
+            get
+            {
+                int port = GetInt("mobile_proxy_port", 8443);
+                return port >= 1024 && port <= 65535 ? port : 8443;
+            }
+        }
+
+        public static string MobileProxyBindAddress
+            => ConfigurationManager.AppSettings["mobile_proxy_bind_address"] ?? "";
+
         private static int GetInt(string key, int defaultValue)
         {
             string value = ConfigurationManager.AppSettings[key];

@@ -4,7 +4,7 @@
 
 Cliente ACARS de escritorio (Windows Forms, .NET 4.8, C# 7.3) que conecta simuladores de vuelo con aerolíneas virtuales basadas en phpVMS v7. Lee datos del simulador vía FSUIPC/XUIPC y los envía a la API REST de phpVMS.
 
-**Versión actual:** v1.1.0  
+**Versión actual:** v1.1.1  
 **Marca visible:** FDA-ACARS; el nombre técnico (repo, solución, namespaces, exe/config, AppData, source_name, User-Agent y cifrado NavData) sigue siendo vmsOpenAcars.
 **IDE:** Visual Studio 2017 (compilar siempre desde el IDE, nunca desde CLI)
 
@@ -62,7 +62,7 @@ sesión o de máquina**. Lo que no está en un archivo, no existe.
   las otras reglas. Nunca suprimir una acción por una suposición.
 
 **Idioma**
-- `Languages/es.json` y `en.json` se mantienen **simétricos** (hoy 583 claves cada uno): toda
+- `Languages/es.json` y `en.json` se mantienen **simétricos** (hoy 609 claves cada uno): toda
   clave que se añade o se quita va en los dos.
 - **Antes de escribir un rótulo, mirar si la clave ya existe**: los `.json` tienen claves definidas y sin
   cablear (128 contadas en v0.9.45, casi todo `Fp_*` y `Status_*`), y **un rótulo de botón o de casilla
@@ -150,13 +150,13 @@ decide el servidor, no una lista en el binario.
   hundimiento» y la tasa del simulador es negativa al descender. La conversión vive en
   `ExcessiveDescentTolerance.IsExcessive(vs, nominal)`, nunca en el llamador. En la 1.0.16–1.0.17 se
   pasó sin convertir y restaba **5 puntos en todos los vuelos** (PIREP `JQZxdGR0vNamkZ9p`, −809 fpm).
-- **Lo que NO se sustituye, y por qué**: el reparto de **alabeo por clase** (`StabilizedApproachGate`,
-  15/20/30°) no se cambia por el `bank_max_deg` único del documento —aplicar 7° a todos endurecería el
-  criterio de los ligeros—; y la ventana del `localizer` (500-50 ft AGL) es del cliente porque el
-  contrato no la publica.
-- **Fixture real**: `vmsOpenACars.Tests/Fixtures/acars-parameters-2026-12-07.json` es el cuerpo literal
-  del cable. Los `ScoringParametersWiringTests` **alteran** una banda para probar que el enganche cambia
-  la nota (el documento real coincide en valores con el cliente y no distinguiría).
+- **Lo que NO se sustituye**: el reparto de **alabeo por clase** (`StabilizedApproachGate`, 15/20/30°)
+  no se cambia por el `bank_max_deg` único (7° endurecería a los ligeros); la ventana del `localizer`
+  (500-50 ft AGL) es del cliente. El **modo circular** (rev. `2026-12-19.1`) tiene campos propios:
+  `gate_agl_circling_ft` (400), `circling_axis_deg` (30, detección), `circling_bank_max_deg` (30,
+  sanción), `circling_detect_agl_ft` (1500) y `circling_detect_dwell_s` (10); ver `Docs/architecture.md`.
+- **Fixture real**: `vmsOpenACars.Tests/Fixtures/acars-parameters-2026-12-19.json` es el cuerpo literal
+  del cable; los `ScoringParametersWiringTests` **alteran** una banda para probar el enganche.
 ## Scoring — `Services/ScoringService.cs`
 
 17 criterios + 1 bonificación. Parte de 100, deduce (mín 0), luego bonus (máx 100):
@@ -169,7 +169,7 @@ decide el servidor, no una lista en el binario.
 | Pitch Angle | 10 | 1°–7°=0; <−2°=10; −2°–1°=5; >8°=5 |
 | Overspeed | 15 | 0=0, 1=7, ≥2=15 |
 | Lights Compliance | 10 | 5 pts/violación cap 10; Beacon exempto en `BeaconStrobeSharedAircraft` (DH8D). **0 infracciones = 0**: el cliente lo corta aunque la tabla no traiga banda de cero —la 2026-12-05.2 no la traía y la 2026-12-07.1 sí, a petición nuestra (v1.0.19)— |
-| Stabilized Approach 1000 ft | 15 | **speed fuera de la ventana = −5**: con el **Vref del plan** (`metrics.vref_kt`, del TLR de SimBrief) la ventana es **`[Vref − 5, Vref + 15]`** desde v0.9.71 (`Helpers/ApproachSpeedWindow`, dependiente del peso); **sin Vref** (plan sin TLR, vuelo retomado) manda la tabla por tipo —140–185 en wide-body—. VS<−1000=−5, VS>−100=−5, bank>7°=−3, pitch±límites=−3, gear up=−5, flaps<50%=−4 (**umbral sin mover**; la escala es una sola desde v0.9.70: `Helpers/FlapsScale`, el % del recorrido del mando). **Vapp informativa** en la línea del veredicto (`Vref + clamp(en cara/3, 5, 15)`, v0.9.72): se publica, **no** entra en el criterio. **v0.9.74**: la Vapp nunca baja del Vref de referencia y se marca `(del plan)` cuando el Vref es del plan y no del avión (`ApproachSpeedWindow.VappText`), y con la velocidad **≥ `Vref_plan + 8`** y fuera de ventana **el criterio de velocidad se omite** (`PlanVrefExplainsSpeed`, +8 kt = una configuración de flaps distinta): el lado lento no se relaja |
+| Stabilized Approach 1000 ft | 15 | **speed fuera de la ventana = −5**: con el **Vref del plan** (`metrics.vref_kt`, del TLR de SimBrief) la ventana es **`[Vref − 5, Vref + 15]`** desde v0.9.71 (`Helpers/ApproachSpeedWindow`, dependiente del peso); **sin Vref** (plan sin TLR, vuelo retomado) manda la tabla por tipo —140–185 en wide-body—. VS<−1000=−5, VS>−100=−5, bank>7°=−3, pitch±límites=−3, gear up=−5, flaps<50%=−4 (**umbral sin mover**; la escala es una sola desde v0.9.70: `Helpers/FlapsScale`, el % del recorrido del mando). **Vapp informativa** en la línea del veredicto (`Vref + clamp(en cara/3, 5, 15)`, v0.9.72): se publica, **no** entra en el criterio. **v0.9.74**: la Vapp nunca baja del Vref de referencia y se marca `(del plan)` cuando el Vref es del plan y no del avión (`ApproachSpeedWindow.VappText`), y con la velocidad **≥ `Vref_plan + 8`** y fuera de ventana **el criterio de velocidad se omite** (`PlanVrefExplainsSpeed`, +8 kt = una configuración de flaps distinta): el lado lento no se relaja. **Circular** (rev. 2026-12-19.1): compuerta 400 ft, banqueo 30° y sin velocidad ni descenso; detección >30° sostenida 10 s desde 1.500 ft, confirmada en la compuerta de recta y con veto solo IMC — ver `Docs/architecture.md` |
 | QNH Compliance | **5** | **La magnitud es el Δ en hPa** (`QnhMaxDeltaHpa`), no el contador: bandas del servidor ≤2 → 0, >2 → 5. **La deducción máxima es 5** (política del 07/12/2026: un altímetro mal puesto es un solo problema), y el respaldo sin documento también topa en 5 (salida vs METAR origen; llegada vs QNH bajo TL) |
 | Standard Pressure | 5 | −5 si no se aplica 1013 al cruzar la TA (`StdPressureViolation`); la resta es `std_pressure.resta` del servidor |
 | IVAO Offline | 5 | −5 si desconectado al iniciar TaxiOut; la resta es `ivao.resta` del servidor |
@@ -403,13 +403,15 @@ GND–FL999, permanente) porque el plan de SimBrief pasaba por dentro; el ACARS 
 
 ## CabinAnnouncementService — `Services/CabinAnnouncementService.cs` (v0.5.9, voz 0.9.48)
 
-**Clip si existe, voz SAPI si no.** Clips de `/briefing/check/` + `/briefing/download/` (caché `%TEMP%\vmsacars\briefing\`); NavData **no publicará más fases**, así que las que faltan las locuta `CabinVoice` (`System.Speech`) con el texto puro de `Helpers/CabinAnnouncementScript` (es/en, datos opcionales: sin dato la frase desaparece; destino **por su nombre** de `name`+`city`, que llegan abreviados y sin tildes; hora local de `Helpers/LocalTimeOfDay`, longitud ÷ 15°). `Helpers/SapiVoicePolicy` elige el idioma **contra las voces instaladas**: sin voz española se locuta el texto inglés.
+**Clip si existe, voz SAPI si no.** Clips de `/briefing/check/` + `/briefing/download/` (caché `%TEMP%\vmsacars\briefing\`); las fases que NavData no publica las locuta `CabinVoice` (`System.Speech`) con `Helpers/CabinAnnouncementScript` (es/en; destino por nombre de `name`+`city`, hora local de `Helpers/LocalTimeOfDay`). `Helpers/SapiVoicePolicy` elige el idioma contra las voces instaladas.
 
-**13 fases.** Por entrada de fase: `pushback`, `taxi_out`, `top_of_descent`, `approach`, `on_block`; `boarding` al acabar el prefetch; `after_takeoff` a 10 000 ft AGL (Climb/Enroute); `cruise` >10 000 ft AGL 30 s; `on_runway` a la 1.ª luz con GS ≤ 40 kt; y la turbulencia (`turbulence_on`/`_off`, `Helpers/TurbulenceAdvisor`: **oscilaciones** de g `0x11BA` (3 cruces de banda en
-6 s), 10 min de enfriamiento; fin solo en crucero). `top_of_descent`/`taxi_in` refrescan el METAR (3 s); cada PA deja línea **al empezar** el audio.
-**`pushback`** antes de moverse y **sin chime** (puertas, beacon con freno puesto, beacon, freno o fase,
-`CabinPushbackPolicy`); **`slides_disarm`** al poner el freno en `TaxiIn` (`CabinArrivalPolicy`) y
-**`taxi_in`** al despejar la pista (`CabinRunwayExitPolicy`), no en el toque ni a 40 kt.
+**13 fases** (detalle en `architecture.md` → «Los anuncios de cabina»): `pushback`, `taxi_out`,
+`top_of_descent`, `approach`, `on_block` por fase; `boarding` al acabar el prefetch; `after_takeoff` a
+10 000 ft AGL; `cruise` >10 000 ft AGL 30 s; `on_runway` a la 1.ª luz con GS ≤ 40 kt; turbulencia
+(`turbulence_on`/`_off`, `Helpers/TurbulenceAdvisor`, oscilaciones de g, 10 min de enfriamiento).
+`top_of_descent`/`taxi_in` refrescan el METAR (3 s); cada PA deja línea al empezar el audio.
+**`pushback`** antes de moverse y **sin chime**; **`slides_disarm`** al frenar en `TaxiIn`;
+**`taxi_in`** al despejar la pista, no en el toque ni a 40 kt.
 
 **Idioma:** `Pilot.AirlineCountry` → `SpanishCountries` → `"es"`/`"en"` (no anglohablante: inglés). **Supresión:** `aircraftSeats ∈ (0,40)`. **Settings:** `chkCabinAnnouncements`, `trkCabinVolume` (en caliente), `btnTestCabin` (13 fases). Claves: `cabin_announcements_enabled` / `_volume`.
 
@@ -634,9 +636,8 @@ de dónde salió el designador**: `AcfFile` manda sobre el título y un `TitleGu
 familia**. `FamilyKey` agrupa A19/A20/A21/A31/A32 —`A320` y `A20N` no comparten prefijo—. Detalle en
 `Docs/architecture.md`; el origen se persiste en `flights.aircraft_type_source`.
 
-**Un mensaje largo no puede compartir caja con los botones**: en `EcamDialog` el mensaje va en un
-panel con `AutoScroll` y `Dock.Fill` y los botones en `Dock.Bottom`, con la ventana ajustada al texto
-(`FitToMessage`). El porqué y `EcamDialogTests`, en `Docs/architecture.md`.
+**Un mensaje largo no comparte caja con los botones**: en `EcamDialog` va en un panel con
+`AutoScroll`/`Dock.Fill` y los botones en `Dock.Bottom` (`FitToMessage`); ver `Docs/architecture.md`.
 
 ## Detección de fases — umbrales
 
@@ -718,7 +719,7 @@ El índice de archivos está en **`Docs/architecture.md`**.
 
 ## Tests
 
-`vmsOpenACars.Tests/` (proyecto hermano de `vmsOpenACars`, en la solución). **1423 tests** (1 se omite sola).
+`vmsOpenACars.Tests/` (proyecto hermano de `vmsOpenACars`, en la solución). **1464 tests** (1 se omite sola).
 **v1.0.23**: los flaps se rotulan por el detente del 777 (`1/5/15/20/25/30`) en el registro y el
 aterrizaje, y la banda 8 de `FlapsScale` separa el 25 del 30 (PIREP `37GLbJaaaar1OLZY`); detalle en
 `Docs/architecture.md`.
@@ -757,6 +758,7 @@ de carta sin coordenadas) y en v0.9.9 (la clase de falso desvío por alineación
 aeródromo de la derrota: SKTL, 28M/1B9/KOWD). Lo que queda **no es falta de trabajo: es una
 decisión pendiente**, casi siempre del mantenedor.
 
+- **Circular sin vuelo real**: el modo circular está implementado y probado con geometría real de pista, pero **falta un PIREP real de circular**; ver `Docs/architecture.md`.
 - **El N2 de `0x2008`/`0x2108` está pendiente de un vuelo real**: la tabla de FSUIPC lo documenta como
   «Turbine Engine N2 (%)» y el arreglo le quita al trimotor la basura de `0x2220`, pero el **58 %** no
   se ha revalidado contra un 737/777/MD-11 a ralentí —y al corregir el offset el criterio pasa a

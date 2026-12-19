@@ -331,6 +331,10 @@ namespace vmsOpenAcars.Core.Flight
         {
             if (string.IsNullOrEmpty(ActivePirepId)) return;
 
+            // La pista del OFP y su eje verdadero para el modo circular: barato cuando ya está
+            // resuelto, y no bloquea si NavData aún no ha terminado su descarga.
+            SyncPlannedLandingRunway();
+
             if (_lastPosition.HasValue)
             {
                 double distKm = CalculateDistanceKm(

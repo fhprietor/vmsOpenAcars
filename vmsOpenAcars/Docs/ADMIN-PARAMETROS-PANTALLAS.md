@@ -81,7 +81,7 @@ escalera, el criterio deja de funcionar.
 
 | `id` | Nombre | `max` | Parámetros |
 |---|---|---|---|
-| `stabilized` | Aproximación estabilizada | 15 | `gate_agl_jet_ft` (1000) · `gate_agl_light_ft` (500) · `speed_below_vref_kt` (5) · `speed_above_vref_kt` (15) · `sink_max_fpm` (1000) · `sink_min_fpm` (100) · `bank_max_deg` (7) · `gear_required` (sí) · `flaps_min_pct` (50) · `pitch_min_deg` (−2) · `pitch_max_deg` (8) |
+| `stabilized` | Aproximación estabilizada | 15 | `gate_agl_jet_ft` (1000) · `gate_agl_light_ft` (500) · `speed_below_vref_kt` (5) · `speed_above_vref_kt` (15) · `sink_max_fpm` (1000) · `sink_min_fpm` (100) · `bank_max_deg` (7) · `gear_required` (sí) · `flaps_min_pct` (50) · `pitch_min_deg` (−2) · `pitch_max_deg` (8) · **circular:** `gate_agl_circling_ft` (400) · `circling_axis_deg` (30) · `circling_bank_max_deg` (30) · `circling_detect_agl_ft` (1500) · `circling_detect_dwell_s` (10) |
 | `std_pressure` | Presión estándar al cruzar la TA | 5 | `resta` (5) |
 | `ivao` | Desconexión de IVAO al iniciar rodaje | 5 | `resta` (5) |
 | `tdz` | Zona de toque | 7 | `min_ft` (1500) · `pct_de_pista` (15) · `techo_ft` (3000) · `pct_mitad_pista` (50) |
@@ -91,6 +91,10 @@ escalera, el criterio deja de funcionar.
 | `procedure_speed` | Restricciones de SID/STAR | 10 | `puntos_por_violacion` (3) · `cap` (10) |
 | `engine_stab` | Estabilización de motores en pista | 5 | `n2_min_pct` (58) · `oil_min_c` · `resta` (5) |
 | `single_engine_taxi` | Rodaje con un motor (**bonus**) | +5 | `umbral_pct` (50) · `puntos` (5) |
+
+**En `stabilized` hay tres valores que no son lo mismo y no se deben confundir**: `bank_max_deg` (7)
+es el de la recta; `circling_axis_deg` (30) es el ángulo que **detecta** el modo circular; y
+`circling_bank_max_deg` (30) es el alabeo que se **sanciona** en circular. El primero no se toca.
 
 **Cada uno de estos campos va en la pantalla con su unidad.** `n2_min_pct` es un porcentaje; `oil_min_c`
 son grados; `pitch_min_deg` son grados **con signo**. Confundir unidades aquí no da error de compilación:

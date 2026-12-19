@@ -991,12 +991,34 @@ namespace vmsOpenAcars.UI.Forms
                 // corta la voz sin reiniciar (el checkbox se auto-guarda).
                 settingsForm.TaxiGuidanceChangedCallback = enabled =>
                     _viewModel?.OnTaxiGuidanceSettingChanged(enabled);
+                // Proxy móvil: el checkbox lo enciende/apaga en caliente y, al encenderlo, abre el
+                // QR del emparejamiento. El botón «Show QR» lo abre cuando ya está encendido.
+                settingsForm.MobileProxyChangedCallback = enabled =>
+                    _viewModel?.OnMobileProxySettingChanged(enabled);
+                settingsForm.MobileProxyShowQrCallback = ShowMobileProxyQr;
                 if (settingsForm.ShowDialog(this) == DialogResult.OK)
                 {
                     string airline = ConfigurationManager.AppSettings["airline"] ?? AppInfo.Name;
                     lblSubTitle.Text = airline;
                     RefreshUILanguage();
                 }
+            }
+        }
+
+        /// <summary>
+        /// Abre la ventana del QR/dispositivos. Si el proxy está apagado la ventana lo dice; si el
+        /// arranque falló (puerto ocupado, por ejemplo), el motivo ya está en el registro del ACARS.
+        /// </summary>
+        private void ShowMobileProxyQr()
+        {
+            try
+            {
+                using (var form = new MobileProxyForm(_viewModel?.MobileProxy))
+                    form.ShowDialog(this);
+            }
+            catch (Exception ex)
+            {
+                _uiService?.AddLog($"Mobile proxy: {ex.Message}", Theme.Warning);
             }
         }
 

@@ -321,7 +321,12 @@ namespace vmsOpenAcars.Helpers
                 case "stabilized":
                     return new[] { "gate_agl_jet_ft", "gate_agl_light_ft", "speed_below_vref_kt", "speed_above_vref_kt",
                                    "sink_max_fpm", "sink_min_fpm", "bank_max_deg", "gear_required", "flaps_min_pct",
-                                   "pitch_min_deg", "pitch_max_deg" };
+                                   "pitch_min_deg", "pitch_max_deg",
+                                   // Circular (phpVMS, revisión 2026-12-19.1). Tres ángulos que no son lo
+                                   // mismo: `bank_max_deg` es el de la recta, `circling_axis_deg` detecta y
+                                   // `circling_bank_max_deg` sanciona en circular.
+                                   "gate_agl_circling_ft", "circling_axis_deg", "circling_bank_max_deg",
+                                   "circling_detect_agl_ft", "circling_detect_dwell_s" };
                 case "tdz":
                     return new[] { "min_ft", "pct_de_pista", "techo_ft", "pct_mitad_pista" };
                 case "centreline":

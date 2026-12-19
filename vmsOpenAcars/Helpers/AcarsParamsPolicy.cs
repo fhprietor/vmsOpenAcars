@@ -154,6 +154,16 @@ namespace vmsOpenAcars.Helpers
             internal double FlapsMinPct = 50;
             internal double PitchMinDeg = -2;
             internal double PitchMaxDeg = 8;
+
+            // Modo circular (phpVMS, revisión 2026-12-19.1). Son cinco campos nuevos y aditivos:
+            // si el servidor aún no los publica, rigen estos valores de compilación. El ángulo de
+            // detección y el de banqueo son **distintos** a propósito, y ninguno es el `BankMaxDeg`
+            // de la recta (7°).
+            internal double GateAglCirclingFt = CirclingApproachGate.DefaultGateAglFt;
+            internal double CirclingAxisDeg = CirclingApproachGate.DefaultAxisDeg;
+            internal double CirclingBankMaxDeg = CirclingApproachGate.DefaultBankMaxDeg;
+            internal double CirclingDetectAglFt = CirclingApproachGate.DefaultDetectAglFt;
+            internal double CirclingDetectDwellS = CirclingApproachGate.DefaultDwellSec;
         }
 
         internal static Stabilized StabilizedFrom(AcarsCriterion c)
@@ -172,6 +182,22 @@ namespace vmsOpenAcars.Helpers
             s.FlapsMinPct = c.ParamDouble("flaps_min_pct") ?? s.FlapsMinPct;
             s.PitchMinDeg = c.ParamDouble("pitch_min_deg") ?? s.PitchMinDeg;
             s.PitchMaxDeg = c.ParamDouble("pitch_max_deg") ?? s.PitchMaxDeg;
+
+            s.GateAglCirclingFt = c.ParamDouble("gate_agl_circling_ft") ?? s.GateAglCirclingFt;
+            s.CirclingAxisDeg = c.ParamDouble("circling_axis_deg") ?? s.CirclingAxisDeg;
+            s.CirclingBankMaxDeg = c.ParamDouble("circling_bank_max_deg") ?? s.CirclingBankMaxDeg;
+            s.CirclingDetectAglFt = c.ParamDouble("circling_detect_agl_ft") ?? s.CirclingDetectAglFt;
+            s.CirclingDetectDwellS = c.ParamDouble("circling_detect_dwell_s") ?? s.CirclingDetectDwellS;
+
+            // El servidor valida los rangos al guardar, pero el cliente no obedece a ciegas: un
+            // valor absurdo (0 o negativo en una compuerta, un ángulo fuera de 0–90) degrada al de
+            // compilación en vez de dejar el criterio sin sentido. Un 0 en la compuerta la haría
+            // inalcanzable; un ángulo de 0 marcaría como circular cualquier alineación.
+            if (s.GateAglCirclingFt <= 0) s.GateAglCirclingFt = CirclingApproachGate.DefaultGateAglFt;
+            if (s.CirclingAxisDeg <= 0 || s.CirclingAxisDeg > 90) s.CirclingAxisDeg = CirclingApproachGate.DefaultAxisDeg;
+            if (s.CirclingBankMaxDeg < 0 || s.CirclingBankMaxDeg > 90) s.CirclingBankMaxDeg = CirclingApproachGate.DefaultBankMaxDeg;
+            if (s.CirclingDetectAglFt <= 0) s.CirclingDetectAglFt = CirclingApproachGate.DefaultDetectAglFt;
+            if (s.CirclingDetectDwellS <= 0) s.CirclingDetectDwellS = CirclingApproachGate.DefaultDwellSec;
             return s;
         }
 

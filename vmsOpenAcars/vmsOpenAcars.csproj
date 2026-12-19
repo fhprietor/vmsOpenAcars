@@ -81,6 +81,10 @@
     <Reference Include="Newtonsoft.Json.Bson, Version=1.0.0.0, Culture=neutral, PublicKeyToken=30ad4fe6b2a6aeed, processorArchitecture=MSIL">
       <HintPath>..\packages\Newtonsoft.Json.Bson.1.0.2\lib\net45\Newtonsoft.Json.Bson.dll</HintPath>
     </Reference>
+    <!-- Proxy móvil v1: QR del emparejamiento (QRCoder 1.4.3, net40; MIT). -->
+    <Reference Include="QRCoder, Version=1.4.3.0, Culture=neutral, PublicKeyToken=c4ed5b9ae8358a28, processorArchitecture=MSIL">
+      <HintPath>..\packages\QRCoder.1.4.3\lib\net40\QRCoder.dll</HintPath>
+    </Reference>
     <Reference Include="PdfiumViewer, Version=2.13.0.0, Culture=neutral, PublicKeyToken=91e4789cfb0609e0, processorArchitecture=MSIL">
       <HintPath>..\packages\PdfiumViewer.2.13.0.0\lib\net20\PdfiumViewer.dll</HintPath>
     </Reference>
@@ -191,6 +195,7 @@
     <Compile Include="Helpers\OnBlockPolicy.cs" />
     <Compile Include="Helpers\BacktrackCallout.cs" />
     <Compile Include="Helpers\ApproachSpeedWindow.cs" />
+    <Compile Include="Helpers\CirclingApproachGate.cs" />
     <!-- La DA de la aproximación sale del umbral + 200 ft CAT I, no del TCH (v0.9.79). -->
     <Compile Include="Helpers\DecisionAltitude.cs" />
     <!-- Las dos bandas de tolerancia de la compuerta (v0.9.80): 15 ft en mínimos y 50 fpm en
@@ -366,6 +371,11 @@
     <Compile Include="Models\RouteReviewAnswer.cs" />
     <Compile Include="Models\TouchdownData.cs" />
     <Compile Include="Models\LandingWeather.cs" />
+    <!-- Proxy móvil v1 (fases 0 y 1): DTOs del contrato, separados de FSUIPC y de los modelos internos. -->
+    <Compile Include="Models\Mobile\MobileTelemetrySnapshot.cs" />
+    <Compile Include="Models\Mobile\MobileStatusSnapshot.cs" />
+    <Compile Include="Models\Mobile\MobileFlightSnapshot.cs" />
+    <Compile Include="Models\Mobile\MobileEnvelopes.cs" />
     <Compile Include="Program.cs" />
     <Compile Include="ProgressForm.cs">
       <SubType>Form</SubType>
@@ -400,8 +410,32 @@
     <Compile Include="Services\NavDataService.cs" />
     <Compile Include="Services\RaasVoice.cs" />
     <Compile Include="Services\UIService.cs" />
+    <!-- Proxy móvil v1: adaptadores, seguridad, TLS/HTTP/WebSocket y servicio. -->
+    <Compile Include="Services\MobileProxy\MobileTelemetryAdapter.cs" />
+    <Compile Include="Services\MobileProxy\MobileStatusAdapter.cs" />
+    <Compile Include="Services\MobileProxy\MobileFlightAdapter.cs" />
+    <Compile Include="Services\MobileProxy\MobileTime.cs" />
+    <Compile Include="Services\MobileProxy\MobileProxyPaths.cs" />
+    <Compile Include="Services\MobileProxy\MobileProxySecurity.cs" />
+    <Compile Include="Services\MobileProxy\MobileProxyNetwork.cs" />
+    <Compile Include="Services\MobileProxy\MobileProxyCertificate.cs" />
+    <Compile Include="Services\MobileProxy\MobilePairedDevice.cs" />
+    <Compile Include="Services\MobileProxy\MobileProxyDeviceStore.cs" />
+    <Compile Include="Services\MobileProxy\MobileProxyLimits.cs" />
+    <Compile Include="Services\MobileProxy\MobileProxySchema.cs" />
+    <Compile Include="Services\MobileProxy\MobileHttpRequest.cs" />
+    <Compile Include="Services\MobileProxy\MobileHttpResponse.cs" />
+    <Compile Include="Services\MobileProxy\IMobileProxyEndpoint.cs" />
+    <Compile Include="Services\MobileProxy\MobileProxyServer.cs" />
+    <Compile Include="Services\MobileProxy\IMobileProxySnapshotSource.cs" />
+    <Compile Include="Services\MobileProxy\FlightMobileSnapshotSource.cs" />
+    <Compile Include="Services\MobileProxy\MobileProxyService.cs" />
+    <Compile Include="Services\MobileProxy\MobileProxyQr.cs" />
     <Compile Include="Services\Weatherservice.cs" />
     <Compile Include="UI\Forms\EcamDialog.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="UI\Forms\MobileProxyForm.cs">
       <SubType>Form</SubType>
     </Compile>
     <Compile Include="UI\Forms\AtcPanel.cs">

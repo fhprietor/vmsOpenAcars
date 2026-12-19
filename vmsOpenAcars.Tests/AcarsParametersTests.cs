@@ -17,7 +17,7 @@ namespace vmsOpenAcars.Tests
     {
         private static string Fixture()
         {
-            string path = Path.Combine("Fixtures", "acars-parameters-2026-12-07.json");
+            string path = Path.Combine("Fixtures", "acars-parameters-2026-12-19.json");
             Assert.IsTrue(File.Exists(path), "falta la fixture " + path);
             return File.ReadAllText(path);
         }
@@ -35,7 +35,9 @@ namespace vmsOpenAcars.Tests
             // **Fijada a propósito**: cada vez que se sube la fixture hay que mirar el delta, porque una
             // revisión nueva puede cambiar una banda sin cambiar nada más. La 2026-12-07.3 (09/12/2026)
             // añadió la banda `up_to: 0 → 0` de `lights`; la `.3` subió `qnh.max` de 10 a 5 y no tocó nada más.
-            Assert.AreEqual("2026-12-07.3", p.Revision);
+            // La 2026-12-19.1 (19/12/2026) añadió los cinco campos de aproximación circular a
+            // `stabilized.params` (verificado en el cable el 19/12/2026).
+            Assert.AreEqual("2026-12-19.1", p.Revision);
             Assert.AreEqual(100, p.BaseScore, 0.001);
             Assert.AreEqual(17, p.Criteria.Count, "los 17 id congelados");
             Assert.AreEqual(1, p.Bonus.Count, "un solo bonus");

@@ -64,6 +64,29 @@ materializan; el shell confinado vuelve a funcionar.
 > comandos corren como administrador. Es el precio de que el sandbox pueda aplicar la etiqueta en
 > Windows; no hay variable de entorno ni opción del cliente que lo evite.
 
+### Consecuencia para los binarios compilados en el workspace (18/12/2026)
+
+La misma etiqueta de integridad se hereda a los `.exe` que se compilan en la carpeta del proyecto.
+Si después se ejecuta el binario desde el escritorio, Windows lo arranca a **integridad baja** y
+puede negar el acceso al almacén de claves, a `%TEMP%` y a otros recursos del usuario. Se vio en
+`vmsOpenACars.exe`: el proxy móvil fallaba al importar la clave privada con
+`CryptographicException: Access denied.` aunque el mismo código funcionaba en un proceso de prueba
+con el mismo usuario.
+
+Comprobación y reparación (con el usuario dueño del workspace):
+
+```powershell
+icacls bin\Debug\vmsOpenACars.exe
+# si aparece "Mandatory Label\Low Mandatory Level", subir la carpeta de salida
+icacls . /setintegritylevel "(OI)(CI)Medium"
+icacls bin\Debug /setintegritylevel "(OI)(CI)Medium"
+icacls bin\Release /setintegritylevel "(OI)(CI)Medium"
+# reconstruir para que el nuevo .exe herede Medium
+```
+
+El `icacls` sobre los hijos exige `WRITE_DAC`/`WRITE_OWNER`; si el workspace no lo hereda, primero
+se repara con el script `diagnose-windows-sandbox-acl`. No es un fallo del cliente ACARS.
+
 ## 4. Cómo verificar que quedó reparado
 
 ```powershell

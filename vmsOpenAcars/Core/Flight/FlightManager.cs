@@ -1003,6 +1003,51 @@ namespace vmsOpenAcars.Core.Flight
         public void SetApproachData(IlsData ils, ApproachInfo approach, IList<ApproachFix> fixes)
             => _approachValidator.SetApproachData(ils, approach, fixes);
 
+        /// <summary>
+        /// Cablea la condición del METAR del destino (`VMC`/`MVMC`/`IMC`/`Unknown`) que consume la
+        /// detección de circular. `MainViewModel` lo llena con `MetarService.CurrentMetars`: es el
+        /// mismo METAR que pinta la UI y no se vuelve a pedir a la red.
+        /// </summary>
+        public void SetDestinationMetarConditionProvider(Func<string, MetarCondition> provider)
+            => _approachValidator.DestinationConditionProvider = provider;
+
+        /// <summary>
+        /// Mantiene sincronizada la **pista de aterrizaje del OFP** y su eje verdadero. Sin pista
+        /// en el plan no hay referencia y no se detecta circular. La geometría se resuelve en
+        /// cuanto NavData la tiene cargada (la carga ya la dispara el prefetch del plan); nunca
+        /// bloquea el hilo de telemetría porque <see cref="NavDataClient.TryGetRunways"/> solo lee
+        /// lo ya descargado.
+        /// </summary>
+        private void SyncPlannedLandingRunway()
+        {
+            string name = _activePlan?.DestinationRunway;
+            name = string.IsNullOrWhiteSpace(name) ? null : name.Trim();
+
+            if (!string.Equals(name, _approachValidator.PlannedLandingRunway, StringComparison.OrdinalIgnoreCase))
+            {
+                _approachValidator.PlannedLandingRunway = name;
+                _approachValidator.PlannedLandingRunwayTrueBearing = null;
+            }
+
+            if (string.IsNullOrEmpty(name) || _approachValidator.PlannedLandingRunwayTrueBearing.HasValue)
+                return;
+
+            List<NavRunway> runways = NavDataClient.TryGetRunways(_activePlan?.Destination);
+            if (runways == null) return;
+
+            foreach (NavRunway rwy in runways)
+            {
+                if (rwy == null) continue;
+                if (!string.Equals((rwy.Name ?? string.Empty).Trim(), name, StringComparison.OrdinalIgnoreCase))
+                    continue;
+                if (rwy.ThresholdLat == 0 && rwy.ThresholdLon == 0) return;
+                if (rwy.EndLat == 0 && rwy.EndLon == 0) return;
+                _approachValidator.PlannedLandingRunwayTrueBearing =
+                    GeoMath.BearingDeg(rwy.ThresholdLat, rwy.ThresholdLon, rwy.EndLat, rwy.EndLon);
+                return;
+            }
+        }
+
         public void SetOriginTransitionAlt(double ft)
         {
             if (ft > 0) _approachValidator.OriginTransitionAltFt = ft;

@@ -61,6 +61,10 @@ namespace vmsOpenAcars.UI.Forms
         // Log visible: muestra u oculta los volcados de depuración (no toca el espejo al PIREP).
         private CheckBox  chkDebugLog;
 
+        // Proxy móvil: apagado por defecto; al encenderlo se abre el QR del emparejamiento.
+        private CheckBox chkMobileProxy;
+        private bool _loadingSettings;
+
         /// <summary>Set by MainForm to route TEST OSD clicks to the live OSD overlay.</summary>
         public Action<string, OsdSeverity> TestOsdCallback { get; set; }
 
@@ -76,6 +80,12 @@ namespace vmsOpenAcars.UI.Forms
         /// sin esperar a un cambio de fase ni a reiniciar la aplicación.
         /// </summary>
         public Action<bool> TaxiGuidanceChangedCallback { get; set; }
+
+        /// <summary>Enciende o apaga el proxy móvil en caliente (lo resuelve `MainViewModel`).</summary>
+        public Action<bool> MobileProxyChangedCallback { get; set; }
+
+        /// <summary>Abre la ventana del QR y de los dispositivos emparejados.</summary>
+        public Action MobileProxyShowQrCallback { get; set; }
 
         private Button btnSave;
         private Button btnCancel;
@@ -220,17 +230,19 @@ namespace vmsOpenAcars.UI.Forms
                 BackColor = Color.FromArgb(40, 80, 120)
             };
 
-            // ── Left table: Connection / SimBrief / NavData (12 rows × 35 px) ─
+            // ── Left table: Connection / SimBrief / NavData / Mobile Proxy (14 rows × 35 px) ─
+            // Dos filas nuevas (separador + interruptor/QR) cuestan 70 px: 14×35 = 490 px y el
+            // alto útil de la ventana (590 − 99) es 491. Cabe sin tocar el tamaño de la ventana.
             var left = new TableLayoutPanel
             {
                 Dock        = DockStyle.Fill,
                 ColumnCount = 2,
-                RowCount    = 12,
+                RowCount    = 14,
                 BackColor   = Color.Transparent
             };
             left.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 35F));
             left.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 65F));
-            for (int i = 0; i < 12; i++)
+            for (int i = 0; i < 14; i++)
                 left.RowStyles.Add(new RowStyle(SizeType.Absolute, 35F));
 
             // row 0 — API URL
@@ -398,6 +410,54 @@ namespace vmsOpenAcars.UI.Forms
             navDataButtons.Controls.Add(btnTestApi);
             navDataButtons.Controls.Add(btnRefreshCache);
             left.Controls.Add(navDataButtons, 1, 11);
+
+            // row 12 — Mobile proxy separator
+            var sepMobile = CreateSeparator("── Mobile Proxy ──");
+            left.SetColumnSpan(sepMobile, 2);
+            left.Controls.Add(sepMobile, 0, 12);
+
+            // row 13 — Mobile proxy on/off + QR / paired devices
+            // El interruptor se auto-guarda (como OSD y guía): no obliga a reiniciar. Al encenderlo
+            // el callback arranca el servicio y abre el QR; apagarlo lo detiene.
+            left.Controls.Add(CreateLabel("Mobile proxy"), 0, 13);
+            var mobilePanel = new FlowLayoutPanel
+            {
+                Dock         = DockStyle.Fill,
+                BackColor    = Color.Transparent,
+                WrapContents = false,
+                Padding      = new Padding(0),
+                Margin       = new Padding(0)
+            };
+            chkMobileProxy = new CheckBox
+            {
+                Name      = "chkMobileProxy",
+                Text      = _("Enabled"),
+                ForeColor = Color.White,
+                Font      = new Font("Consolas", 10),
+                AutoSize  = true,
+                Margin    = new Padding(0, 6, 8, 0)
+            };
+            chkMobileProxy.CheckedChanged += (s, ev) =>
+            {
+                if (_loadingSettings) return;
+                AppConfig.MobileProxyEnabled = chkMobileProxy.Checked;
+                SaveConfigKey("mobile_proxy_enabled", chkMobileProxy.Checked.ToString().ToLower());
+                MobileProxyChangedCallback?.Invoke(chkMobileProxy.Checked);
+                if (chkMobileProxy.Checked) MobileProxyShowQrCallback?.Invoke();
+            };
+            var btnMobileQr = new McduKeyButton
+            {
+                Name        = "btnMobileProxyQr",
+                Text        = _("Show QR"),
+                Font        = new Font("Consolas", 8, FontStyle.Bold),
+                LegendColor = McduLegend.Info,
+                Size        = new Size(72, 24),
+                Margin      = new Padding(0, 4, 0, 0)
+            };
+            btnMobileQr.Click += (s, ev) => MobileProxyShowQrCallback?.Invoke();
+            mobilePanel.Controls.Add(chkMobileProxy);
+            mobilePanel.Controls.Add(btnMobileQr);
+            left.Controls.Add(mobilePanel, 1, 13);
 
             // ── Right table: Landing Log / OSD / Cabin / Taxi guidance (13×35 px + 1 status) ──
             var right = new TableLayoutPanel
@@ -798,6 +858,7 @@ namespace vmsOpenAcars.UI.Forms
 
         private void LoadSettings()
         {
+            _loadingSettings = true;
             txtApiUrl.Text       = AppConfig.VmsApiUrl;
             txtApiKey.Text       = AppConfig.VmsApiKey;
             txtSimbriefUser.Text = ConfigPlaceholders.OrEmpty(ConfigurationManager.AppSettings["simbrief_user"]);
@@ -867,6 +928,11 @@ namespace vmsOpenAcars.UI.Forms
             if (bool.TryParse(ConfigurationManager.AppSettings["debug_log"], out bool debugParsed))
                 debugLog = debugParsed;
             chkDebugLog.Checked = debugLog;
+
+            // Proxy móvil: ausente = apagado. Se enciende a mano y el arranque del servicio lo
+            // hace el callback, no esta carga (si ya estaba encendido, lo arrancó el ACARS).
+            chkMobileProxy.Checked = AppConfig.MobileProxyEnabled;
+            _loadingSettings = false;
         }
 
         private void LoadLanguages()

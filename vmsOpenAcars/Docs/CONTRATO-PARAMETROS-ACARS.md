@@ -86,7 +86,7 @@ dejar la puntuación de toda la flota en cero en silencio.
 
 > **Es un ejemplo, no el cuerpo vigente.** La `revision` cambia con cada publicación. El cuerpo
 > literal que usa la suite de tests es
-> `vmsOpenACars.Tests/Fixtures/acars-parameters-2026-12-07.json` (revisión `2026-12-07.3`), y se
+> `vmsOpenACars.Tests/Fixtures/acars-parameters-2026-12-19.json` (revisión `2026-12-19.1`), y se
 > refresca contra el servicio cuando cambia.
 
 ### 2.2 Semántica
@@ -114,10 +114,23 @@ Algunos criterios no se expresan con `up_to`. Se mandan como parámetros con nom
 
 ```json
 { "id": "stabilized", "max": 15, "params": {
+    "gate_agl_jet_ft": 1000, "gate_agl_light_ft": 500,
     "speed_below_vref_kt": 5, "speed_above_vref_kt": 15,
     "sink_max_fpm": 1000, "sink_min_fpm": 100,
-    "bank_max_deg": 7, "gear_required": true, "flaps_min_pct": 50 } }
+    "bank_max_deg": 7, "gear_required": true, "flaps_min_pct": 50,
+    "pitch_min_deg": -2, "pitch_max_deg": 8,
+    "gate_agl_circling_ft": 400, "circling_axis_deg": 30,
+    "circling_bank_max_deg": 30, "circling_detect_agl_ft": 1500,
+    "circling_detect_dwell_s": 10 } }
 ```
+
+**Los cinco últimos** (`gate_agl_circling_ft`, `circling_axis_deg`, `circling_bank_max_deg`,
+`circling_detect_agl_ft`, `circling_detect_dwell_s`) los publicó VHOLAR en la revisión
+`2026-12-19.1` (Respuesta 32) para el **modo circular**: compuerta de 400 ft, sin velocidad ni
+descenso, detección a más de 30° respecto al eje verdadero de la pista de aterrizaje del OFP,
+sostenida 10 s desde 1.500 ft y confirmada al cruzar la compuerta de recta. Son aditivos: sin ellos
+el cliente usa 400 / 30 / 30 / 1500 / 10. `circling_axis_deg` (detección) y
+`circling_bank_max_deg` (sanción) **no** son el `bank_max_deg` (7) de la recta.
 
 **Decidido: `params` se queda.** Los criterios complejos —aproximación estabilizada, zona de toque,
 centreline, localizer, mínimos, restricciones de SID/STAR, estabilización de motores— **no** se fuerzan a

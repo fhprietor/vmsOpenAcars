@@ -113,6 +113,22 @@ namespace vmsOpenAcars.Services
         // ── Sync accessors (safe from Task.Run threads via GetResult) ─────────────
 
         public static List<NavRunway>    GetRunways(string icao)    => GetCache(icao)?.Runways    ?? new List<NavRunway>();
+
+        /// <summary>
+        /// Pistas **solo si la descarga ya está hecha**, sin disparar red ni bloquear: el mismo
+        /// patrón que <see cref="TryGetAirportInfo"/>. Lo usa el seguimiento del eje de pista para
+        /// la detección circular, que corre en cada ciclo de telemetría (20 Hz) y no puede esperar
+        /// a una descarga. `null` = aún no hay dato; una lista vacía es una descarga válida sin
+        /// pistas.
+        /// </summary>
+        public static List<NavRunway> TryGetRunways(string icao)
+        {
+            if (string.IsNullOrWhiteSpace(icao)) return null;
+            if (!_cache.TryGetValue(icao.ToUpperInvariant(), out var task)) return null;
+            if (task == null || task.Status != TaskStatus.RanToCompletion) return null;
+            try { return task.Result?.Runways; }
+            catch { return null; }
+        }
         public static List<NavTaxiway>   GetTaxiways(string icao)   => GetCache(icao)?.Taxiways   ?? new List<NavTaxiway>();
         public static List<NavTaxiwayJoin> GetTaxiwayJoins(string icao) => GetCache(icao)?.Joins ?? new List<NavTaxiwayJoin>();
 

@@ -899,6 +899,60 @@ Los criterios **Touchdown Zone** y **Centreline Deviation** solo se evalúan si 
 
 **Landing ratings:** Butter (≤150 fpm) · Smooth · Normal · Hard · Very Hard · Slam (>650 fpm)
 
+#### La compuerta circular (revisión de parámetros `2026-12-19.1`)
+
+Hasta aquí la compuerta de aproximación estabilizada era una sola para cualquier aproximación:
+1.000 ft AGL para jets (500 ft para ligeros) y, al cruzarla, velocidad, tasa de descenso, alabeo,
+cabeceo, tren y flaps. En una **circular/visual** el avión se aproxima a una pista y aterriza otra;
+al cruzar la compuerta de recta puede llevar más de 30° fuera del eje de la pista de aterrizaje y
+estar todavía maniobrando. La referencia (AC 120-71B) admite hasta **30°** de alabeo en el círculo,
+y ni la velocidad ni la tasa de descenso tienen una ventana de final que describa un círculo
+(dependen del fabricante, del peso, de la configuración, del viento y de la destreza). El caso que
+lo motivó está en la Respuesta 31 y en la 32 de phpVMS; el servidor publicó los campos en la
+revisión `2026-12-19.1`.
+
+**Regla cerrada** (19/12/2026):
+
+- **Referencia**: la pista de aterrizaje planificada del OFP (`DestinationRunway`). Si el OFP no
+  trae pista no se detecta circular y rige la compuerta de recta.
+- **Detección**: más de `circling_axis_deg` (30°) entre el rumbo verdadero del avión y el eje
+  verdadero de esa pista (coordenadas umbral→extremo de NavData), sostenido
+  `circling_detect_dwell_s` (10 s) dentro de la banda que va de `circling_detect_agl_ft` (1.500 ft)
+  hasta la compuerta de recta. Se **confirma al cruzar** la compuerta de recta: si en ese momento
+  sigue fuera de eje se engancha el modo circular; si ya alineó (procedure turn, vector) sigue
+  siendo una recta.
+- **Veto IMC**: solo si el METAR del destino es explícitamente `IMC`; `MVMC` y `Unknown` no vetan.
+  La condición sale de `MetarService.CurrentMetars` (el mismo METAR que pinta la UI);
+  `MainViewModel` cablea `DestinationMetarCondition` en el validador.
+- **Efecto**: compuerta `gate_agl_circling_ft` (**400 ft**), alabeo máximo
+  `circling_bank_max_deg` (**30°**) para todas las clases y **aunque no haya ILS**; se evalúan
+  cabeceo, tren y flaps con sus límites actuales. **No** se evalúan velocidad ni tasa de descenso.
+- **Reset** en go-around o aproximación nueva. Sin pista, sin eje o en un aeropuerto distinto del
+  planificado (desvío) no se concede. Si el servidor no publica los campos, rigen
+  400 / 30 / 30 / 1500 / 10 de compilación.
+
+Los **tres ángulos no son lo mismo**: `bank_max_deg` (7) es el de la recta y no se toca;
+`circling_axis_deg` (30) solo detecta; `circling_bank_max_deg` (30) es el que se sanciona en
+circular. El log de banqueo publica el límite aplicado (antes decía siempre 7°, que no era el de
+ninguna clase).
+
+**Implementación**: `Helpers/CirclingApproachGate.cs` (helpers puros `IsOffAxis`, `IsImcVeto`,
+`ShouldEnterCircling` y el estado `CirclingOffAxisTracker` con reloj inyectado),
+`ApproachValidator.CheckStabilizedApproachGate` (confirma en la compuerta de recta y evalúa a 400),
+`StabilizedApproachGate` (compuerta de recta por clase, sin cambios), `AcarsParamsPolicy.Stabilized`
+(los cinco campos nuevos con valores por defecto y degradación de rangos absurdos),
+`AcarsParameters.KnownParams("stabilized")`, `FlightManager.SyncPlannedLandingRunway` (lee
+`NavDataClient.TryGetRunways`, sin bloquear la telemetría) y
+`MainViewModel.DestinationMetarCondition`. El fixture del cable es
+`vmsOpenACars.Tests/Fixtures/acars-parameters-2026-12-19.json` (revisión `2026-12-19.1`, 3.056
+bytes; verificado el 19/12/2026). Tests: `CirclingApproachGateTests`,
+`CirclingApproachValidatorTests`, `AcarsParamsPolicyTests` (nuevos campos, fixture vieja sin ellos y
+rangos fuera de rango). Suite: **1.464** total (1.463 pasan, 1 se omite sola).
+
+**Fuera de este cambio**: la compuerta de recta sigue dependiendo de la clase del avión (1.000 jets
+/ 500 ligeros). La idea de moverla por METAR (VMC/IMC) es una propuesta aparte que no se implementó
+aquí.
+
 ---
 
 ### LandingLogService — `Services/LandingLogService.cs`
@@ -2240,14 +2294,14 @@ El idioma se selecciona en `SettingsForm` y se persiste en `App.config`.
 
 | Archivo | Contenido relevante |
 |---|---|
-| `Core/Flight/FlightManager.cs` | partial (532 l): `CheckStabilizedApproachGate`/`CheckApproachBelowGate`; `CheckViolations` (TA/TL/QNH/10k ft); `SetRunwayTouchdownData`; `SetApproachData`; `SetOriginTransitionAlt/SetDestTransitionLevel`; `TransitionTo`; `SetResumedPenalties`; `BeaconStrobeSharedAircraft` (DH8D beacon exemption); `SetArrivalAirportElevation`/`ArrivalAirportElevationFt` — override de elevación de referencia tras desvío confirmado (v0.9.0); `ClearDivertedAirport()` — revierte un desvío marcado por error (v0.9.1) |
+| `Core/Flight/FlightManager.cs` | partial (532 l): `CheckStabilizedApproachGate`/`CheckApproachBelowGate`; `CheckViolations` (TA/TL/QNH/10k ft); `SetRunwayTouchdownData`; `SetApproachData`; `SetOriginTransitionAlt/SetDestTransitionLevel`; `TransitionTo`; `SetResumedPenalties`; `BeaconStrobeSharedAircraft` (DH8D beacon exemption); `SetArrivalAirportElevation`/`ArrivalAirportElevationFt` — override de elevación de referencia tras desvío confirmado (v0.9.0); `ClearDivertedAirport()` — revierte un desvío marcado por error (v0.9.1); `SyncPlannedLandingRunway` y `SetDestinationMetarConditionProvider` — pista del OFP y METAR para el modo circular (rev. 2026-12-19.1) |
 | `Core/Flight/FlightPhaseStateMachine.cs` | `TransitionTo(phase)`; umbrales y debounce de fase; timers de transición; `TaxiOut→TakeoffRoll` con debounce 5 s (`_takeoffRollStart`, v0.9.2) |
-| `Core/Flight/ApproachValidator.cs` | gate 1 000 ft (speed, VS, bank, pitch, gear, flaps); `CheckLocalizerAlignment`; `CheckMinimums`; flag `IlsTunedCorrectly`; `CheckArrivalQnhProvisionalAsync`/`FinalizeArrivalQnhAsync` — QNH de llegada provisional/confirmado (v0.8.10); `CheckQnhAsync`/`CheckPhaseEntryLights` (TakeoffRoll) con guard una-vez-por-vuelo (`_departureQnhChecked`/`_takeoffLightsChecked`, v0.9.2) |
+| `Core/Flight/ApproachValidator.cs` | gate 1 000 ft (speed, VS, bank, pitch, gear, flaps); `CheckLocalizerAlignment`; `CheckMinimums`; flag `IlsTunedCorrectly`; `CheckArrivalQnhProvisionalAsync`/`FinalizeArrivalQnhAsync` — QNH de llegada provisional/confirmado (v0.8.10); `CheckQnhAsync`/`CheckPhaseEntryLights` (TakeoffRoll) con guard una-vez-por-vuelo (`_departureQnhChecked`/`_takeoffLightsChecked`, v0.9.2); compuerta circular: confirma en la de recta y evalúa a 400 ft sin velocidad ni descenso (rev. 2026-12-19.1) |
 | `Core/Flight/TouchdownState.cs` | `LandingRate`, `GForce`, `BankAngle`, `PitchAngle`; geometría de pista (`DistanceFt`/`CenterlineDeviationFt`/`RunwayName`) publicada como una referencia inmutable `RunwayGeometry` para que el lector nunca vea un conjunto a medio actualizar (v0.9.5); reset en `ResetFlightState()` |
 | `Core/Flight/PenaltyState.cs` | `OverspeedCount`, `LightsViolations`, `StabilizedPenalty`, `QnhPenalty`; `_singleEngineTaxiDistance`; consolidado en `ScoringService` |
 | `Core/Flight/FlightManager.Telemetry.cs` | procesamiento de `RawTelemetryData`; actualiza `TouchdownState` y `PenaltyState` por ciclo |
 | `Core/Flight/FlightManager.Lifecycle.cs` | `PrefilePirep`; `FilePirep` (incluye `block_on_time` en payload; corrige `arr_airport_id` vía `UpdatePirep` y agrega `diversion-airport` cuando hay desvío confirmado — v0.8.8–v0.8.9; awaita `FinalizeArrivalQnhAsync` antes de `BuildScoreData()` — v0.8.10; sin reubicación de piloto: `MovePilotAsync` se eliminó por roto, phpVMS reubica solo — v0.9.8); `CancelPirep`; `UpdatePirepStatus` (excluye OnBlock/Completed); `ResetFlightState` |
-| `ViewModels/MainViewModel.cs` | 711 l: `WireAirspaceMonitor`; `StartFlight`+`SetActivePlan`; `GetAircraftCategory()`; `HandleTaxiPositionUpdate` (criterio angular 25°); `SnapshotLandingRecord`→`SaveLandingRecord`; `UpdateAircraftState` |
+| `ViewModels/MainViewModel.cs` | 711 l: `WireAirspaceMonitor`; `StartFlight`+`SetActivePlan`; `GetAircraftCategory()`; `HandleTaxiPositionUpdate` (criterio angular 25°); `SnapshotLandingRecord`→`SaveLandingRecord`; `UpdateAircraftState`; `DestinationMetarCondition` — condición del METAR del destino para el veto IMC del modo circular (rev. 2026-12-19.1) |
 | `ViewModels/TelemetryCoordinator.cs` | puente `FsuipcService`→`FlightManager`; throttling OSD/map; eventos `OnFlightPhaseChanged`, `OnTouchdown`; **detección de aeropuerto de llegada distinto al planeado (v0.8.8–v0.9.9)** — ver sección dedicada abajo; `OnPhaseChanged` trata `{Descent, Approach}` como superestado (v0.8.10); `ReconfirmApproachRunway` con los seis filtros de desvío — lateral, cono angular, gradiente de descenso, alterno más cerca, "en final" y persistencia (v0.9.9); `TouchdownFallbacks` en `LookupRunwayData` (v0.9.9) |
 | `ViewModels/AcarsReporter.cs` | `SendPirep`; `ResumeFromAcarsHistoryAsync`; `SendScoringCheckpointAsync` (CHK 60 s) |
 | `UI/Forms/MapForm.cs` | 1 473 l: event wiring; zoom/tile; delega en `MapRouteController`, `MapOverlayManager`, `SidebarController`; capas toggleables TILES/ROUTE/SPACES/IVAO |
@@ -2258,7 +2312,7 @@ El idioma se selecciona en `SettingsForm` y se persiste en `App.config`.
 | `UI/Map/SidebarController.cs` | `BuildSidebar` (SID/STAR/APP con restricciones); `OpenApproachChart()` |
 | `UI/Forms/ApproachChartForm.cs` | carta GDI+ (v0.6.8). Plan view: legs, arcos AF (`DrawDmeArc`), IAF/FAF/MAP. Profile: glideslope naranja, glidepath verde, DA/MDA rojo. Se abre desde `SidebarController.OpenApproachChart()` |
 | `Services/NavDataService.cs` | `SelectApproachThreshold` — "está en final" (rumbo ±15° magnético-contra-magnético + ≤2 NM del eje **verdadero** + `along ≤ 0`), `internal static` y puro para poder testearlo (v0.9.9); `IsWithinFinalCone` + `MaxFinalConeAngleDeg` (4°) + `FinalConeFloorNm` (0.25) — plausibilidad angular de un match (v0.9.9); `IsPlausibleDiversionDescent` + `MaxDiversionGradientFtPerNm` (700) + `MinGradientDistanceNm` (0.5) — gradiente de descenso usable hasta el campo emparejado (v0.9.9); `IsPlausibleDiversionDistance` + `GetAirportDistanceNm` — un desvío tiene que ser a un aeropuerto más cercano que el destino (v0.9.9); `ProjectOnRunway`+`WithinFootprint` (retorna `null` si ninguna pista pasa el footprint, v0.9.2); `TrueRunwayBearing`; `FindTaxiwaySegmentBearing`; `NextIntersection`; `GetAirportElevationFt` (vía `NavDataClient.GetAirportInfo`, v0.9.0) |
-| `Services/NavDataClient.cs` | `LoadAirportAsync` (6 endpoints paralelos); `GetAirspacesAsync` (sin radius_nm, caché 2 capas); `GetWeatherAsync` (TTL 5 min); `GetNearestApproachAirportAsync` (sin caché, posición cambia cada llamada — v0.8.9) |
+| `Services/NavDataClient.cs` | `LoadAirportAsync` (6 endpoints paralelos); `GetAirspacesAsync` (sin radius_nm, caché 2 capas); `GetWeatherAsync` (TTL 5 min); `GetNearestApproachAirportAsync` (sin caché, posición cambia cada llamada — v0.8.9); `TryGetRunways` — pistas solo si la descarga ya terminó, sin bloquear la telemetría (rev. 2026-12-19.1) |
 | `Services/NavDataCache.cs` | `CreateSchema` (3 tablas); `TryGetAirspace/StoreAirspace` (TTL 7 días); `SyncAirac` (purga airport+navaid, no airspaces) |
 | `Services/AirspaceMonitorService.cs` | `InitRouteAsync` (acepta initLat/initLon); `CheckPosition` (ray-casting GeoJSON); `PollIvaoAsync` (filtrado duplicados/distancia/fase); `UpdateAircraftState`; timer 3 min |
 | `Services/FsuipcService.cs` | debounce 2.5 s luces: `_pendingXxxState/At` — nuevo estado estable ≥2.5 s antes de disparar evento; elimina falsos positivos por parpadeo ~1.6 s del sim |
@@ -2274,6 +2328,9 @@ El idioma se selecciona en `SettingsForm` y se persiste en `App.config`.
 | `vmsOpenAcars.Tests/ApproachThresholdTests.cs` | 28 tests de "está en final" (`SelectApproachThreshold`), del cono angular (`IsWithinFinalCone`), del gradiente de descenso (`IsPlausibleDiversionDescent`) y de la regla de distancia (`IsPlausibleDiversionDistance`). Nueve usan las **coordenadas y altitudes exactas de dos vuelos reales**: el falso SKTL (sus seis sondeos, todos rechazados por el gradiente) y el SKCG legítimo; más los tres falsos de la aproximación a KBOS —28M, 1B9 y KOWD, que **pasan** el gradiente porque su perfil era normal— y la final correcta de Logan 04R. Además comprueban que el eje devuelto es el **verdadero** (340.58° SKTL rwy 35, 2.31° SKCG rwy 01) y no el magnético, el límite y el suelo del cono, la frontera exacta y el suelo del gradiente, que el AGL se mide contra la elevación del campo emparejado, 1 NM pasado el umbral, 3 NM laterales, rumbo fuera de 15°, la recíproca y el desempate de paralelas (v0.9.9) |
 | `Helpers/GeoMath.cs` | Único punto de verdad de la geometría flat-earth: `Project`, `ProjectPoint`, `DistanceNm/Km`, `BearingDeg`, `BearingDiffDeg`, `ToMeters`, `CosLat` con guarda polar, y `DistanceToSegmentNm` — recta **recortada** a los extremos, que es lo que hace falta para medir desviación de traza (v0.9.8, v0.9.9) |
 | `Helpers/RouteCorridor.cs` | Corredor de la llegada planificada: `ArrivalFixes` (los últimos `ArrivalWindowNm` 40 NM de la traza del navlog, por distancia y no por `IsSidStar`), `DistanceFromArrivalNm`, `IsOnArrival` (5 NM). Sin navlog no opina (v0.9.9) |
+| `Helpers/CirclingApproachGate.cs` | Modo circular: `IsOffAxis` (diferencia verdadera contra el eje de pista), `IsImcVeto` (solo `IMC` explícito), `ShouldEnterCircling` (fuera de eje en la compuerta + sostenido + sin veto + con pista) y `CirclingOffAxisTracker` (reloj inyectado; un pico no cuenta). Puro, con test (rev. 2026-12-19.1) |
+| `vmsOpenAcars.Tests/CirclingApproachGateTests.cs` | 6 tests del modo circular con la geometría real de la 04R de KBOS: eje verdadero, umbral estricto de 30°, veto solo IMC, sostenimiento de 10 s y las cuatro condiciones (rev. 2026-12-19.1) |
+| `vmsOpenAcars.Tests/CirclingApproachValidatorTests.cs` | 4 tests del enganche en `ApproachValidator` con la 04R de KBOS: confirma a 1.000 ft, evalúa a 400 sin velocidad ni descenso y con alabeo de 30°; IMC, OFP sin pista y procedure turn que alinea en la compuerta (rev. 2026-12-19.1) |
 | `Helpers/FireAndForget.cs` | `Run(work, onError, operationName)` — trabajo en segundo plano sin esperar, con la excepción **observada** y reportada al log (v0.9.8) |
 | `Helpers/TransitionDefaults.cs` | Respaldo regional de TA/TL por `iso_country` cuando NavData no los publica; devuelve 0 si el país es desconocido (v0.9.8) |
 | `Helpers/AtcStationOrder.cs` | Orden de presentación de posiciones ATC (locales primero); fuera del control WinForms para poder probarlo (v0.9.8) |
