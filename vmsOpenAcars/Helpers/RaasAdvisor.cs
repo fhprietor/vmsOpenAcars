@@ -135,9 +135,11 @@ namespace vmsOpenAcars.Helpers
         private int    _turnStage;
 
         /// <summary>
-        /// El hold-short que ya se anunció: pista → banda máxima dicha (`1` acercándose, `2` alto).
-        /// Un diccionario y no una clave suelta porque al cambiar de pista el aviso de la anterior
-        /// ya no aplica, y una pista puede volver a aparecer en una ruta que da la vuelta.
+        /// El hold-short que ya se anunció: **punto de espera** (lat,lon; la pista si no viene)
+        /// → banda máxima dicha (`1` acercándose, `2` alto). Un diccionario y no una clave suelta
+        /// porque al cambiar de pista el aviso de la anterior ya no aplica, y una pista puede
+        /// volver a aparecer en una ruta que da la vuelta. La clave por punto —no por pista— es
+        /// lo que impide que el aviso de un nodo de la 14L silencie el de otro nodo de la 14L.
         /// </summary>
         private readonly Dictionary<string, int> _holdShortStage =
             new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
@@ -166,6 +168,15 @@ namespace vmsOpenAcars.Helpers
             public string     HoldShortRunway;      // pista cuyo hold-short está delante, si hay
             public double     HoldShortDistanceM = double.NaN;
             public bool       HeadingTowardHoldShort;
+
+            /// <summary>
+            /// Identidad del punto de espera concreto (lat,lon), no la pista. Una pista tiene
+            /// varios nodos —en SKBO la 14L tiene 6— y con la clave por pista el «aproximando»
+            /// del nodo `D` (a 1,4 km del umbral) gastaba la banda del nodo del umbral `A3`: al
+            /// llegar a A3 ya no sonaba «aproximando pista 14L» y solo quedaba el de parar a
+            /// 40 m. Nulo en llamadas viejas: se cae a la pista.
+            /// </summary>
+            public string     HoldShortKey;
             public string     ActiveTaxiway;
             public RouteGuidance Guidance;
 
@@ -330,21 +341,24 @@ namespace vmsOpenAcars.Helpers
                 && i.HeadingTowardHoldShort
                 && i.GroundSpeedKt >= 2.0)
             {
+                // La clave identifica el **punto de espera**, no la pista: acercarse y luego parar
+                // son dos bandas del mismo punto, y `Evaluate` guarda hasta cuál se dijo. Con la
+                // pista como clave, el «aproximando» de un nodo de la misma pista (el `D` de la
+                // 14L, a 1,4 km del umbral) gastaba la banda del nodo del umbral `A3`.
+                string key = "hs:" + (string.IsNullOrWhiteSpace(i.HoldShortKey)
+                                      ? i.HoldShortRunway
+                                      : i.HoldShortKey);
                 if (i.HoldShortDistanceM <= StopM)
                     return new RaasCallout
                     {
                         Type = RaasCalloutType.HoldShortStop, Runway = i.HoldShortRunway,
-                        DistanceM = i.HoldShortDistanceM,
-                        // La clave identifica la **pista**, no la banda: acercarse y luego parar son
-                        // dos bandas del mismo hold-short, y `Evaluate` guarda hasta cuál se dijo.
-                        Key = "hs:" + i.HoldShortRunway
+                        DistanceM = i.HoldShortDistanceM, Key = key
                     };
                 if (i.HoldShortDistanceM <= ApproachingM)
                     return new RaasCallout
                     {
                         Type = RaasCalloutType.HoldShortApproaching, Runway = i.HoldShortRunway,
-                        DistanceM = i.HoldShortDistanceM,
-                        Key = "hs:" + i.HoldShortRunway
+                        DistanceM = i.HoldShortDistanceM, Key = key
                     };
             }
 
@@ -401,7 +415,8 @@ namespace vmsOpenAcars.Helpers
         /// </summary>
         internal static RouteGuidance ResolveGuidance(
             IEnumerable<TaxiGraph.Segment> segments,
-            TaxiRoutePlan plan, double lat, double lon, string activeTaxiway)
+            TaxiRoutePlan plan, double lat, double lon, string activeTaxiway,
+            int lastOnRouteIndex = -1)
         {
             var g = new RouteGuidance();
             if (plan == null || plan.Names.Count == 0 || segments == null) return g;
@@ -427,9 +442,14 @@ namespace vmsOpenAcars.Helpers
 
             if (!g.OnRoute)
             {
-                // Fuera de ruta: se apunta a la primera calle del plan, para poder decir "te has
-                // salido, vuelve a B".
-                g.NextTaxiway = plan.Names[0];
+                // Fuera de ruta: se apunta a la calle del plan que **toca ahora**, no siempre a
+                // la primera. En VHR4908 (SKBO, 20/12/2026) el plan era `K P A A3`, el ATC
+                // mandó seguir por `N` y el aviso decía «vuelve a K» —la calle de la que el
+                // avión había salido hacía tres minutos y a más de 600 m— cuando la calle que
+                // se iba a alcanzar era `A`, con el cruce N/A a 340 m (su tramo más cercano, a
+                // 98 m). `lastOnRouteIndex` es la última calle del plan en la que estuvo el
+                // avión: la que toca es la siguiente (o la primera si aún no ha estado en ninguna).
+                g.NextTaxiway = NextToRejoin(plan, lastOnRouteIndex);
                 g.DistanceToTurnM = NearestSegmentDistanceM(list, g.NextTaxiway, lat, lon);
                 return g;
             }
@@ -447,8 +467,11 @@ namespace vmsOpenAcars.Helpers
                                           out double jLat, out double jLon))
             {
                 g.DistanceToTurnM = GeoMath.DistanceNm(lat, lon, jLat, jLon) * GeoMath.MetersPerNm;
-                double brgCurrent = TaxiGraph.SegmentBearing(list, current, jLat, jLon);
-                double brgNext    = TaxiGraph.SegmentBearing(list, g.NextTaxiway, jLat, jLon);
+                // Rumbos **orientados a la marcha**, no los guardados por NavData: el tramo de
+                // `A` que llega al cruce con `A3` está guardado al revés y en VHR4908 el giro
+                // a la derecha salía como «gire a la izquierda» (ver `SegmentBearingToward`).
+                double brgCurrent = TaxiGraph.SegmentBearingToward(list, current, lat, lon, jLat, jLon);
+                double brgNext    = TaxiGraph.SegmentBearingAway(list, g.NextTaxiway, jLat, jLon);
                 g.Side = SideOfTurn(brgCurrent, brgNext);
             }
             else
@@ -473,6 +496,19 @@ namespace vmsOpenAcars.Helpers
             if (signed > 15.0)  return TurnSide.Right;
             if (signed < -15.0) return TurnSide.Left;
             return TurnSide.Straight;
+        }
+
+        /// <summary>
+        /// Fuera de ruta: a qué calle del plan hay que volver. Es la **siguiente** a la última
+        /// calle del plan en la que estuvo el avión; si aún no ha estado en ninguna, la primera.
+        /// Antes se apuntaba siempre a la primera y en VHR4908 (ver `ResolveGuidance`) eso mandaba
+        /// a `K`, la calle de la salida, cuando el avión iba por `N` a 340 m de `A`.
+        /// </summary>
+        private static string NextToRejoin(TaxiRoutePlan plan, int lastOnRouteIndex)
+        {
+            int next = lastOnRouteIndex + 1;
+            if (next < 0 || next >= plan.Names.Count) return plan.Names[0];
+            return plan.Names[next];
         }
 
         private static double NearestSegmentDistanceM(

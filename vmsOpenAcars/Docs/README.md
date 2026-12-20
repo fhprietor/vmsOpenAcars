@@ -10,6 +10,7 @@ silencio y llegaron a publicarse versiones con 5 releases de retraso.
 |---|---|---|
 | `BRIEFING.md` | **Pilotos** | Guía de usuario: configuración, flujo de vuelo, scoring, mapa, LOGBOOK |
 | `PRIMEROS_PASOS.md` | **Pilotos nuevos** | Alta en phpVMS, API key, descarga e instalación |
+| `NOTAS-PILOTOS-1.1.2.md` | **Pilotos** | Guía de rodaje: hold-short solo en la calle activa, lado del giro correcto, banda por punto de espera y «fuera de ruta» a la calle siguiente del plan (VHR4908, SKBO) |
 | `NOTAS-PILOTOS-1.1.1.md` | **Pilotos** | Aproximación circular (compuerta 400 ft, sin velocidad ni descenso, alabeo 30°) y proxy móvil opcional para la app Android **FDA-ACARS Mobile** |
 | `NOTAS-PILOTOS-1.1.0.md` | **Pilotos** | La aplicación pasa a mostrarse como **FDA-ACARS** en pantallas, registros y mensajes; el nombre técnico y la configuración se conservan |
 | `NOTAS-PILOTOS-1.0.24.md` | **Pilotos** | Flaps por el detente real (`0x0BFC`), spoilers de alabeo sin `DEPLOYED` y STD por altitud de presión; corrige falsos positivos de VHR640 |

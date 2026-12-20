@@ -408,6 +408,78 @@ namespace vmsOpenAcars.Helpers
         }
 
         /// <summary>
+        /// Rumbo con el que se **entra** en el cruce `(junctionLat, junctionLon)`: el del tramo de
+        /// esa calle que el avión está recorriendo, orientado hacia el cruce. `SegmentBearing`
+        /// devuelve la orientación en la que NavData guardó el tramo, y esa puede ser la contraria
+        /// a la marcha: en SKBO el tramo de `A` que llega al cruce con `A3` está guardado hacia el
+        /// sureste (127,5°) y el avión sube hacia el noroeste (306,8°). Con el rumbo sin orientar,
+        /// el giro a la derecha del PIREP **`MYbdxdJ5NGnWNbOQ`** (VHR4908, SKBO, 20/12/2026) se
+        /// anunció como «gire a la izquierda» —y A3 está a la derecha—.
+        /// </summary>
+        internal static double SegmentBearingToward(
+            IEnumerable<Segment> segments, string name,
+            double aircraftLat, double aircraftLon,
+            double junctionLat, double junctionLon)
+        {
+            if (segments == null || string.IsNullOrWhiteSpace(name)) return double.NaN;
+            Segment best = null;
+            double bestM = double.MaxValue;
+            foreach (var s in segments)
+            {
+                if (s == null || !string.Equals(s.Name, name, StringComparison.OrdinalIgnoreCase))
+                    continue;
+                double d = GeoMath.DistanceToSegmentNm(aircraftLat, aircraftLon,
+                                                        s.Lat1, s.Lon1, s.Lat2, s.Lon2)
+                           * GeoMath.MetersPerNm;
+                if (d < bestM) { bestM = d; best = s; }
+            }
+            if (best == null) return double.NaN;
+
+            double d1 = GeoMath.DistanceNm(junctionLat, junctionLon, best.Lat1, best.Lon1);
+            double d2 = GeoMath.DistanceNm(junctionLat, junctionLon, best.Lat2, best.Lon2);
+            if (d1 == d2)   // el cruce cae en mitad del tramo: no hay dirección que deducir
+                return GeoMath.BearingDeg(best.Lat1, best.Lon1, best.Lat2, best.Lon2);
+            // Hacia el cruce = del extremo lejano al que toca el cruce.
+            return d1 < d2
+                ? GeoMath.BearingDeg(best.Lat2, best.Lon2, best.Lat1, best.Lon1)
+                : GeoMath.BearingDeg(best.Lat1, best.Lon1, best.Lat2, best.Lon2);
+        }
+
+        /// <summary>
+        /// Rumbo con el que se **sale** del cruce `(junctionLat, junctionLon)` por esa calle: el
+        /// del tramo que toca el cruce, orientado desde el extremo del cruce hacia el otro.
+        /// `A3` está guardado hacia el cruce (158,3°) y hacia el umbral (338,3°); usando el rumbo
+        /// «hacia» para la calle que se toma, el giro de VHR4908 salía invertido otra vez.
+        /// </summary>
+        internal static double SegmentBearingAway(
+            IEnumerable<Segment> segments, string name,
+            double junctionLat, double junctionLon)
+        {
+            if (segments == null || string.IsNullOrWhiteSpace(name)) return double.NaN;
+            Segment best = null;
+            double bestM = double.MaxValue;
+            foreach (var s in segments)
+            {
+                if (s == null || !string.Equals(s.Name, name, StringComparison.OrdinalIgnoreCase))
+                    continue;
+                double d = GeoMath.DistanceToSegmentNm(junctionLat, junctionLon,
+                                                        s.Lat1, s.Lon1, s.Lat2, s.Lon2)
+                           * GeoMath.MetersPerNm;
+                if (d < bestM) { bestM = d; best = s; }
+            }
+            if (best == null) return double.NaN;
+
+            double d1 = GeoMath.DistanceNm(junctionLat, junctionLon, best.Lat1, best.Lon1);
+            double d2 = GeoMath.DistanceNm(junctionLat, junctionLon, best.Lat2, best.Lon2);
+            if (d1 == d2)
+                return GeoMath.BearingDeg(best.Lat1, best.Lon1, best.Lat2, best.Lon2);
+            // Al salir: del extremo que toca el cruce al lejano.
+            return d1 < d2
+                ? GeoMath.BearingDeg(best.Lat1, best.Lon1, best.Lat2, best.Lon2)
+                : GeoMath.BearingDeg(best.Lat2, best.Lon2, best.Lat1, best.Lon1);
+        }
+
+        /// <summary>
         /// Radio dentro del cual se considera que el avión está sobre una calle (m).
         /// </summary>
         internal const double TaxiwayRadiusM = 300.0;

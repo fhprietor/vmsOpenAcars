@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Threading.Tasks;
 using vmsOpenAcars.Db;
 using vmsOpenAcars.Helpers;
@@ -384,8 +385,14 @@ namespace vmsOpenAcars.Services
         {
             try
             {
+                // La calle que el avión tiene debajo (con rumbo: la penalización ×2.5 de los
+                // tramos >50° evita la paralela) sirve para no confundir un punto de espera de
+                // otra calle con el de la que se va a tomar: ver `HoldShortSelector.Select`.
+                var taxiways = NavDataClient.GetTaxiways(airport);
+                string active = NearestTaxiway(taxiways, lat, lon, heading);
                 var hs = HoldShortSelector.Select(NavDataClient.GetHoldShorts(airport),
-                                                  lat, lon, heading, runway);
+                                                  lat, lon, heading, runway,
+                                                  activeTaxiway: active, taxiways: taxiways);
                 if (hs == null) return null;
 
                 return new HoldingPoint
@@ -401,7 +408,11 @@ namespace vmsOpenAcars.Services
                     // El nombre sale de las calles del propio nodo cuando NavData las publica; si
                     // no vienen, se cae al muestreo geométrico de siempre.
                     TaxiwayName   = HoldShortSelector.ForCallout(
-                                        NearestTaxiway(NavDataClient.GetTaxiways(airport), lat, lon), hs)
+                                        NearestTaxiway(taxiways, lat, lon), hs),
+                    // Identidad del nodo para que la banda «aproximando» de un punto no silencie
+                    // la de otro de la misma pista (ver `RaasAdvisor.Inputs.HoldShortKey`).
+                    Key           = string.Format(CultureInfo.InvariantCulture, "{0:F5},{1:F5}",
+                                                  hs.Lat, hs.Lon)
                 };
             }
             catch { return null; }

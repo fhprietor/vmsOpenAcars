@@ -50,6 +50,10 @@ namespace vmsOpenAcars.ViewModels
         private TaxiRoutePlan          _raasPlan;
         private string                 _raasAirport;
         private string                 _raasRunway;
+        // Última calle del plan por la que el avión ha estado: es la referencia para decir a qué
+        // calle volver cuando se sale de la ruta (en VHR4908, `K P A A3`: salió por `N` y el
+        // aviso tiene que nombrar `A`, no `K`; ver `RaasAdvisor.ResolveGuidance`).
+        private int                    _raasLastRouteIndex = -1;
         private bool                   _raasGuidanceActive;
         private bool                   _raasPromptShown;
         // Segundo aviso del vuelo, ya en el punto de inicio del rodaje (fin del pushback o TaxiOut
@@ -506,6 +510,7 @@ namespace vmsOpenAcars.ViewModels
             _raasPromptShown    = false;
             _raasRepromptShown  = false;
             _raasSuggestedText  = null;
+            _raasLastRouteIndex = -1;
             _plannedRouteSent    = false;
             _raasThresholdLat   = double.NaN;
             _raasThresholdLon   = double.NaN;
@@ -1846,6 +1851,8 @@ namespace vmsOpenAcars.ViewModels
             _raasAirport        = airport;
             _raasRunway         = runway;
             _raasPlan           = TaxiRoutePlan.Parse(routeText);
+            // Ruta nueva (o «cambiar ruta de rodaje (ATC)»): la progresión anterior no vale.
+            _raasLastRouteIndex = -1;
             // La ruta que acaba de confirmar el piloto va al PIREP, en su campo personalizado: es la
             // única copia que sobrevive al log local, y la que NavData podrá agregar después.
             _flightManager.SendTaxiRouteFields(runway, routeText);
@@ -2232,8 +2239,11 @@ namespace vmsOpenAcars.ViewModels
                                                                   e.Longitude, e.HeadingDeg, _raasRunway);
                 var guidance = _raasPlan != null && _raasPlan.Names.Count > 0
                     ? RaasAdvisor.ResolveGuidance(TaxiSegments(_raasAirport),
-                                                  _raasPlan, e.Latitude, e.Longitude, active)
+                                                  _raasPlan, e.Latitude, e.Longitude, active,
+                                                  _raasLastRouteIndex)
                     : null;
+                if (guidance != null && guidance.OnRoute)
+                    _raasLastRouteIndex = guidance.IndexOnRoute;
 
                 var callout = _raas.Evaluate(new RaasAdvisor.Inputs
                 {
@@ -2242,6 +2252,7 @@ namespace vmsOpenAcars.ViewModels
                     HoldShortRunway        = hs?.RunwayName,
                     HoldShortDistanceM     = hs != null ? hs.DistanceM : double.NaN,
                     HeadingTowardHoldShort = hs?.HeadingToward ?? false,
+                    HoldShortKey           = hs?.Key,
                     ActiveTaxiway          = active,
                     Guidance               = guidance,
                     DistanceToRunwayM      = double.IsNaN(_raasThresholdLat)

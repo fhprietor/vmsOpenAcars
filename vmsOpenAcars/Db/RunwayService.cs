@@ -99,6 +99,12 @@ namespace vmsOpenAcars.Db
 
         /// <summary>El avión va HACIA el punto de espera, no de través rodando en paralelo.</summary>
         public bool   HeadingToward { get; set; }
+
+        /// <summary>
+        /// Identidad del nodo (lat,lon), para que la banda «aproximando» de un punto de espera no
+        /// silencie la de otro nodo de la misma pista. Ver `RaasAdvisor.Inputs.HoldShortKey`.
+        /// </summary>
+        public string Key         { get; set; }
     }
 
     public class ParkingSpot

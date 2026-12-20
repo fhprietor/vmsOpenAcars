@@ -4,7 +4,7 @@
 
 Cliente ACARS de escritorio (Windows Forms, .NET 4.8, C# 7.3) que conecta simuladores de vuelo con aerolíneas virtuales basadas en phpVMS v7. Lee datos del simulador vía FSUIPC/XUIPC y los envía a la API REST de phpVMS.
 
-**Versión actual:** v1.1.1  
+**Versión actual:** v1.1.2  
 **Marca visible:** FDA-ACARS; el nombre técnico (repo, solución, namespaces, exe/config, AppData, source_name, User-Agent y cifrado NavData) sigue siendo vmsOpenAcars.
 **IDE:** Visual Studio 2017 (compilar siempre desde el IDE, nunca desde CLI)
 
@@ -566,7 +566,7 @@ Dos piezas: los avisos tipo RAAS y la guía giro a giro por la ruta que elige el
 - **Avisos** (`Helpers/RaasAdvisor.cs`, puro y con estado): `APROXIMANDO PISTA` y `ESPERA ANTES DE
   PISTA` a 150 m / 40 m del hold-short **yendo hacia él**: desde v0.9.74 «hacia él» es el **cono de morro de 45°** sobre el punto de espera y `HoldingPoint.HeadingToward` lo calcula de verdad (`HoldShortSelector.IsToward`) — antes era `true` fijo y con 90° de tolerancia, y en `ez9OqzRnYxbnGLR8` avisó tres veces de la 14L rodando por `A→P` con la `A2` en paralelo; `CALLE X A LA DERECHA/IZQUIERDA EN N M`
   a 250 m del cruce y `GIRA AHORA` a 60 m; `FUERA DE RUTA` (15 s fuera de ruta y **≥50 m** de
-  progreso hacia el umbral); `RUTA COMPLETA`. Uno por situación y **una vez por maniobra** (v0.9.67): cada giro se identifica por `turn:<índice>:<calle>` y el hold-short por pista, y solo se re-arma cuando la situación cambia —pasar el cruce, cambiar de tramo o de pista, o salir de la banda de distancia y volver a entrar—, nunca por reloj (con los 20 s de antes, `K1 A LA DERECHA EN 80 M` salió 6 veces en `nROPdk4GxYY5AOy1`). Se evalúan a **1 Hz sobre la
+  progreso hacia el umbral); `RUTA COMPLETA`. Uno por situación y **una vez por maniobra** (v0.9.67): cada giro por `turn:<índice>:<calle>`, el hold-short por **punto de espera** y solo se re-arma cuando la situación cambia —pasar el cruce, cambiar de tramo o de pista, o salir de la banda de distancia y volver a entrar—, nunca por reloj (con los 20 s de antes, `K1 A LA DERECHA EN 80 M` salió 6 veces en `nROPdk4GxYY5AOy1`). Se evalúan a **1 Hz sobre la
   telemetría cruda**, no sobre el envío de posiciones a phpVMS; **con la guía activa ese envío baja
   a 5 s desde 0.9.23** (`UpdateIntervalPolicy`, que decide las **tres** puertas que lo frenaban: el
   intervalo, el suelo de envío y el umbral de deduplicación de `HasSignificantChange`); **sin guía
@@ -719,7 +719,7 @@ El índice de archivos está en **`Docs/architecture.md`**.
 
 ## Tests
 
-`vmsOpenACars.Tests/` (proyecto hermano de `vmsOpenACars`, en la solución). **1464 tests** (1 se omite sola).
+`vmsOpenACars.Tests/` (proyecto hermano de `vmsOpenACars`, en la solución). **1471 tests** (1 se omite sola).
 **v1.0.23**: los flaps se rotulan por el detente del 777 (`1/5/15/20/25/30`) en el registro y el
 aterrizaje, y la banda 8 de `FlapsScale` separa el 25 del 30 (PIREP `37GLbJaaaar1OLZY`); detalle en
 `Docs/architecture.md`.

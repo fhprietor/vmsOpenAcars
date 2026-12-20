@@ -28,6 +28,12 @@ namespace vmsOpenAcars.Helpers
     /// llama «A3») los cuatro nombres son ciertos: NavData sugiere uno (`A1` hoy) y el piloto dice
     /// `A3`. El aviso útil es **la calle por la que llega el avión**, y solo si esa calle está entre
     /// las del nodo —si no, el nombre vendría de un vecino que no toca el punto de espera—.
+    ///
+    /// · **Y el punto tiene que estar en la calle del avión.** El 20/12/2026, rodando por `N` hacia
+    ///   el cruce con `A` en SKBO (PIREP `MYbdxdJ5NGnWNbOQ`, VHR4908), el nodo `D` de la 14L
+    ///   (4.704394,-74.143143) entró en el cono de morro a 147 m y anunció «aproximando pista
+    ///   14L» con el umbral a **1,4 km**; el avión no iba a `D`, iba a girar a `A`. `Select` lo
+    ///   resuelve pidiendo a la calle activa que llegue al nodo (ver `TouchesTaxiway`).
     /// </summary>
     internal static class HoldShortSelector
     {
@@ -69,16 +75,30 @@ namespace vmsOpenAcars.Helpers
 
         /// <summary>El punto de espera más cercano que el avión tiene por delante, o <c>null</c>.
         /// <paramref name="runway"/> puede ser <c>null</c> o vacío: entonces no se filtra por pista
-        /// (comportamiento anterior), que es lo que queremos cuando aún no sabemos a cuál vamos.</summary>
+        /// (comportamiento anterior), que es lo que queremos cuando aún no sabemos a cuál vamos.
+        ///
+        /// <paramref name="activeTaxiway"/> + <paramref name="taxiways"/> (opcionales) filtran por
+        /// **la calle por la que va el avión**: el punto de espera tiene que estar *sobre* esa
+        /// calle o a ≤ 45 m de su eje. Sin ese
+        /// filtro, el nodo `D` de la 14L de SKBO (4.704394,-74.143143, 204 m del eje de la 14L/32R)
+        /// entra en el cono de morro del avión que va por `N` a cruzar `A` y a 147 m anuncia
+        /// «aproximando pista 14L» con **1,4 km** por delante hasta el umbral: es el PIREP
+        /// `MYbdxdJ5NGnWNbOQ` (VHR4908, 20/12/2026). Y no se puede exigir que el nombre de la
+        /// calle esté en `taxiways` del nodo: el `K1` de la 14R lista `K1` y el avión llega por
+        /// `V`, que toca el nodo (4.710662,-74.168892). Si falta la calle activa o las calles, no
+        /// se filtra: degradar sin datos.</summary>
         internal static NavHoldShort Select(
             IEnumerable<NavHoldShort> holdShorts,
             double lat, double lon, double heading,
             string runway,
-            double radiusM = RadiusM)
+            double radiusM = RadiusM,
+            string activeTaxiway = null,
+            IEnumerable<NavTaxiway> taxiways = null)
         {
             if (holdShorts == null) return null;
 
             bool filterRunway = !string.IsNullOrWhiteSpace(runway);
+            bool filterTouch  = !string.IsNullOrWhiteSpace(activeTaxiway) && taxiways != null;
             NavHoldShort best = null;
             double bestDist = double.MaxValue;
 
@@ -86,6 +106,7 @@ namespace vmsOpenAcars.Helpers
             {
                 if (hs == null) continue;
                 if (filterRunway && !ServesRunway(hs, runway)) continue;
+                if (filterTouch && !TouchesTaxiway(hs, taxiways, activeTaxiway)) continue;
 
                 double d = GeoMath.DistanceNm(lat, lon, hs.Lat, hs.Lon) * 1852.0;
                 if (d >= radiusM) continue;
@@ -102,6 +123,28 @@ namespace vmsOpenAcars.Helpers
             }
 
             return best;
+        }
+
+        /// <summary>
+        /// ¿La calle <paramref name="activeTaxiway"/> llega al punto de espera? Se mide la
+        /// distancia del punto a los tramos de esa calle: cero si el nodo está en su extremo (el
+        /// caso normal) y pequeña si el eje pasa a su lado. Es la relación física, no el nombre que
+        /// NavData ponga en `taxiways`.
+        /// </summary>
+        private static bool TouchesTaxiway(NavHoldShort hs, IEnumerable<NavTaxiway> taxiways,
+                                           string activeTaxiway)
+        {
+            foreach (var t in taxiways)
+            {
+                if (t == null || string.IsNullOrWhiteSpace(t.Name)) continue;
+                if (!string.Equals(t.Name, activeTaxiway, StringComparison.OrdinalIgnoreCase))
+                    continue;
+                double d = GeoMath.DistanceToSegmentNm(hs.Lat, hs.Lon,
+                                                       t.StartLat, t.StartLon, t.EndLat, t.EndLon)
+                           * GeoMath.MetersPerNm;
+                if (d <= TaxiGraph.SnapM) return true;
+            }
+            return false;
         }
 
         /// <summary>¿Este punto de espera pertenece a la pista a la que vamos? Se pregunta a

@@ -193,6 +193,7 @@
     <Compile Include="RouteCorridorTests.cs" />
     <Compile Include="RaasTests.cs" />
     <Compile Include="RaasReplayTests.cs" />
+    <Compile Include="TaxiGuidanceVhr4908Tests.cs" />
     <!-- Proxy móvil v1, fase 0: contrato de la instantánea de telemetría con la captura real VHR640. -->
     <Compile Include="MobileTelemetryContractTests.cs" />
     <Compile Include="MobileProxyServerTests.cs" />

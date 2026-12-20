@@ -2,6 +2,49 @@
 
 ---
 
+## [1.1.2] — 19/12/2026
+
+**Guía de rodaje: cuatro avisos falsos en el rodaje real de VHR4908 (SKBO, PIREP `MYbdxdJ5NGnWNbOQ`,
+20/12/2026 00:22–00:34 UTC, 117 muestras de `TXI`).** El piloto oyó «aproximando pista 14L» rodando
+por `N` antes de cruzar `A`, «gire a la izquierda» hacia `A3` —que está a la derecha—, el hold-short de
+`A3` solo al sobrepasarlo y «fuera de ruta, vuelve a K» cuando el ATC lo mandó a `N` con el plan
+`K P A A3`. Reproducido sobre los **segmentos y puntos de espera reales de SKBO** (caché NavData
+AIRAC 2612) y las posiciones/rumbos del ACARS:
+
+- **Hold-short de otra calle (00:27:36).** El avión iba por `N` (4.70391,-74.14438, rumbo 38°) hacia
+  el cruce con `A`; el nodo `D` de la 14L (4.704394,-74.143143, **204 m del eje** de la 14L/32R y
+  **1,4 km del umbral**) entraba en el cono de morro a **147 m** con el filtro de pista, el radio de
+  200 m y los 45°: `HoldShortSelector.Select` no miraba si el punto estaba en la calle del avión.
+  Ahora `Select` recibe la calle activa y las calles (`NavTaxiway`) y exige que el nodo esté **a
+  ≤ 45 m del eje de la calle activa** (`TouchesTaxiway`). No se usa el nombre de `taxiways` porque el
+  `K1` de la 14R lista `K1` y el avión llega por `V`, que toca el nodo (4.710662,-74.168892): el test
+  `OnV_ArrivingTo14R_TheK1HoldShort_IsNotLost` lo protege. Sin calle activa/calles no se filtra
+  (degradar sin datos), así que la repetición de `MNjR664PBAr25RbD` en `RaasReplayTests` no cambia.
+- **Lado del giro (00:31:20).** `TaxiGraph.SegmentBearing` devuelve la orientación en la que NavData
+  guardó el tramo, no la marcha: el tramo de `A` que llega al cruce con `A3` (4.710883,-74.152122)
+  está en **127,5°** y el avión subía en **306,8°**; `A3` está en **338,3°**. El cálculo salía −149°
+  (izquierda) y el giro real es +32° (derecha). `SegmentBearingToward` (tramo de la calle en el avión,
+  orientado al cruce) y `SegmentBearingAway` (tramo que toca el cruce, orientado al salir) sustituyen
+  a `SegmentBearing` en `RaasAdvisor.ResolveGuidance`.
+- **La banda «aproximando» se guarda por punto de espera, no por pista (00:31:36–00:32:58).** La
+  clave de `_holdShortStage` era `hs:14L`, así que el «aproximando» del nodo `D` (misma pista) gastaba
+  la banda del nodo del umbral `A3`: al llegar a A3 ya no sonaba «aproximando» y solo quedaba el
+  «alto» a 40 m —el piloto paró a **87 m** del nodo y no oyó nada parado—. `Inputs.HoldShortKey`
+  (lat,lon, lo pone `NavDataService.FindHoldingPoint` en `HoldingPoint.Key`) identifica el nodo; con
+  la clave por pista el aviso del nodo A3 quedaba silenciado.
+- **«Fuera de ruta» nombra la calle siguiente del plan (00:26:53).** `ResolveGuidance` apuntaba
+  siempre a `plan.Names[0]`: con el plan `K P A A3` y el avión en `N` a 4.70255,-74.14543 el aviso
+  mandaba a `K` —la salida, a más de 600 m— cuando la siguiente calle del plan era `A` (el cruce N/A
+  a 340 m; su tramo más cercano, a 98 m). Ahora recibe `lastOnRouteIndex` (última calle del plan por
+  la que estuvo el avión; lo mantiene `TelemetryCoordinator._raasLastRouteIndex`) y nombra la
+  siguiente; sin progreso conocido se queda la primera, como fijaba el caso LMML.
+
+Tests: `TaxiGuidanceVhr4908Tests` (7, con los segmentos, nodos y posiciones reales del vuelo).
+Suite **1.471** (1.470 pasan, 1 se omite sola); build Debug y Release. No cambia el scoring; el PIREP
+de VHR4908 ya presentado no se modifica.
+
+---
+
 ## [1.1.1] — 19/12/2026
 
 **Aproximación circular y proxy móvil local (fase 1).** La aproximación circular deja de medirse con
