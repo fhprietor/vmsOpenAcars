@@ -309,18 +309,39 @@ namespace vmsOpenAcars.ViewModels
     // y se locuta igual —es una zona de peligro y merece saberse—, pero el PIREP no se manda a
     // revisión. En la auditoría de los 10 PIREP marcados, 2 eran `Danger`. La regla vive en el
     // helper y en `FlightManager.RegisterAirspaceViolation`; aquí no se repite.
-    if (tag == "AIRSPACE") _flightManager?.RegisterAirspaceViolation(a.Type, a.ExtractIcao() ?? a.Name);
-            string icao   = a.ExtractIcao() ?? a.Name;
-            string type   = a.Type.ToUpper();
-            string bounds = $"[{a.LowerLimit?.Display ?? "SFC"} – {a.UpperLimit?.Display ?? "UNL"}]";
-            OnLog?.Invoke($"⚠️ {tag}  {type}  {icao}  {bounds}", Theme.Warning);
+    //
+    // **Dentro del corredor del procedimiento planificado no se marca** (v1.1.3,
+    // `Helpers/ProcedureCorridor`): en `NnBoVyqDoQrenRwO` (VHR5555) la STAR `DIMI2F` nace 7,7 NM
+    // dentro de SKR50 (GND–18.000 ft) con mínimos de 13.000 ft en DIMIL; el piloto la voló a
+    // 14.993/10.611 ft y el PIREP quedó marcado por estar 3 min 35 s dentro de la zona a 18.000→
+    // 11.300 ft. La autorización de ATC el ACARS no la ve; el corredor del procedimiento planificado
+    // sí. El aviso se sigue pintando y registrando: lo que no se hace es mandar el vuelo a revisión.
+    bool outsideCorridor = true;
+    if (tag == "AIRSPACE")
+    {
+        SimbriefPlan plan = _flightManager?.ActivePlan;
+        if (plan != null && _fsuipc != null
+            && ProcedureCorridor.IsInsidePlannedProcedure(
+                   plan, _fsuipc.CurrentLatitude, _fsuipc.CurrentLongitude))
+            outsideCorridor = false;
 
-            // El OSD de espacios aéreos es opcional (Settings → OSD). El log de arriba y
-            // el polígono en el mapa no se ven afectados: esto solo silencia el aviso en
-            // pantalla, que es Crítico y con chime.
-            if (AppConfig.OsdAirspaceAlerts)
-                OnOsdMessage?.Invoke($"{tag}  {type}  {icao}", sev);
-        }
+        if (outsideCorridor)
+            _flightManager?.RegisterAirspaceViolation(a.Type, a.ExtractIcao() ?? a.Name);
+    }
+
+    string icao   = a.ExtractIcao() ?? a.Name;
+    string type   = a.Type.ToUpper();
+    string bounds = $"[{a.LowerLimit?.Display ?? "SFC"} – {a.UpperLimit?.Display ?? "UNL"}]";
+    OnLog?.Invoke(outsideCorridor
+        ? $"⚠️ {tag}  {type}  {icao}  {bounds}"
+        : $"⚠️ {tag}  {type}  {icao}  {bounds}  —  inside planned procedure", Theme.Warning);
+
+    // El OSD de espacios aéreos es opcional (Settings → OSD). El log de arriba y
+    // el polígono en el mapa no se ven afectados: esto solo silencia el aviso en
+    // pantalla, que es Crítico y con chime.
+    if (AppConfig.OsdAirspaceAlerts)
+        OnOsdMessage?.Invoke($"{tag}  {type}  {icao}", sev);
+}
 
         private void TriggerAirspaceLoadAsync(string orig, string dest)
         {
@@ -1070,6 +1091,20 @@ namespace vmsOpenAcars.ViewModels
 
             RouteWarning shown = server ?? (local.Count > 0 ? local[0] : null);
             if (shown == null) return true;
+
+            // **Si el cruce cae dentro del corredor del procedimiento planificado, el aviso es
+            // informativo** (phpVMS, respuesta 33 §3): la ruta planificada entra en la zona dentro
+            // de su propio SID/STAR publicado (en VHR5555 la STAR DIMI2F nace 7,7 NM dentro de
+            // SKR50), así que no se pide «RUTA REVISADA» ni se acusa `route_ack`. El campo
+            // `route_warning` del servidor sigue igual y se guarda; fuera del corredor, la ventana
+            // de siempre. Sin plan o sin Geo de la zona, `IsWarningInProcedure` devuelve false y
+            // el comportamiento es el de siempre (degradar sin datos).
+            if (ProcedureCorridor.IsWarningInProcedure(
+                    _flightManager.ActivePlan, shown, _airspaceMonitor.GetAirspaces()))
+            {
+                OnLog?.Invoke(_("Log_RouteWarningInProcedure", shown.Describe()), Theme.MainText);
+                return true;
+            }
 
             string message = BuildRouteReviewMessage(shown, local);
             if (OnRouteReviewRequested == null)

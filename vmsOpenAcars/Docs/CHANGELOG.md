@@ -2,6 +2,50 @@
 
 ---
 
+## [1.1.3] — 27/12/2026
+
+**Marca de espacio aéreo restringido dentro del procedimiento planificado (PIREP `NnBoVyqDoQrenRwO`,
+VHR5555 SKCG→SKCC del 26/12/2026).** El piloto voló la STAR `DIMI2F` (RWY 16) a los mínimos
+publicados y el PIREP quedó marcado `RESTRICTED SKR50`. NavData no está mal —SKR50 es GND–18.000 ft
+y su polígono es el del AIP— y el piloto no bajó de más: la STAR nace **7,67 NM dentro** de SKR50 y
+cruza su borde al **82 %** de la pierna DIMIL→CC805 (8.3639,-72.9476). Reproducido con las posiciones
+del ACARS y la cache NavData:
+
+- **La marca en vuelo.** El ACARS entró en el polígono a las 16:08:01 a 22.323 ft, cruzó 18.000 ft
+  dentro a las ~16:10:05 (8.5135,-73.2702, sobre la pierna de entrada ELB→DIMIL) y salió a las
+  ~16:13:39 (8.3636,-72.9465) a ~11.244 ft: **3 min 35 s** en SKR50 por debajo del techo. En los
+  fixes: DIMIL 14.993 (+13.000 como mínimo), CC805 10.611 (+10.000), CC804 8.905 (+8.000),
+  CC803 6.024 (+6.000), CC422 4.991, CC808 4.503, CC801 3.728, CC415 3.280 — en o por encima de los
+  mínimos `+` de la carta. El prefile ya había avisado: `route_warning` SKR50, GND–18000ft AGL,
+  tramo CC804–CC803, y el piloto lo acusó (`route_ack = 1`).
+- **La regla nueva (`Helpers/ProcedureCorridor`).** Si el punto cae a **≤ 5 NM** de la traza del SID
+  o de la STAR del navlog (`Trail` = fixes del procedimiento + el fix de entrada; el SID arranca en
+  el aeródromo), `LogBoundedAirspace` **sigue avisando** (registro y OSD) pero **no llama a
+  `RegisterAirspaceViolation`**: el PIREP no se manda a revisión por una entrada que el procedimiento
+  manda sobrevolar. Fuera del corredor se marca igual (VULNO, a 11,77 NM, y CC423, a 6,83, siguen
+  marcando). Sin plan, sin navlog o sin procedimiento resuelto no se suprime nada.
+- **Resolución del procedimiento.** `ProcedureCorridor.ResolveProcedure` es la que usaba
+  `ProcedureRestrictionTracker` (pista o `ALL`, más fixes coincidentes): se comparte, no se duplica.
+  La comprobación usa `_flightManager.ActivePlan` y la posición de `_fsuipc` en el momento del aviso.
+- **Lo que no cambia**: el aviso de ruta del prefile y `route_ack`; el aviso en OSD y registro; la
+  puntuación (los 17 criterios no incluyen espacio aéreo; el 74 del PIREP era de landing rate −485
+  y el resto); y la regla de `Danger`.
+- **El prefile también usa el corredor (phpVMS, respuesta 33 §3).** Si el cruce que denuncia el aviso
+  de ruta cae dentro del corredor del SID/STAR planificado —el tramo del aviso localizado en el navlog
+  y alguna de sus muestras dentro de la zona a ≤ 5 NM de la traza—, `ReviewRouteBeforeConnectAsync`
+  registra `Log_RouteWarningInProcedure` y **sigue sin la ventana de «RUTA REVISADA» ni `route_ack`**.
+  Fuera del corredor, la ventana bloqueante de siempre. El campo `route_warning` del servidor sigue
+  igual y sigue siendo verdad (phpVMS no lo toca). En VHR5555 el aviso era `CC804–CC803` (CC803 a
+  0,12 NM dentro) y ahora es informativo. La localización gana la clave `Log_RouteWarningInProcedure`
+  (es/en, 610 claves); `IsWarningInProcedure`/`IsWarningInTrails` degradan a `false` sin plan, zona,
+  tramo o waypoints (comportamiento de siempre).
+- **Respuesta de phpVMS (33, 27/12/2026) guardada**: `restricted_airspace` manda el PIREP a PENDING
+  sin tocar la nota, el PIREP `NnBoVyqDoQrenRwO` ya se aceptó el 26/12 (VHR035), y la etiqueta
+  `AGL` de SKR50 y el ciclo 2612 vencido los trasladan a NavData. Doc en `Docs/RESPUESTA-PHPVMS-33-…`.
+
+Tests: `ProcedureCorridorTests` (6, datos reales de SkCC y del navlog de SKRG→SKBQ). Suite: **1.477**.
+Detalle de la regla en `Docs/architecture.md` → "El corredor del procedimiento planificado".
+
 ## [1.1.2] — 19/12/2026
 
 **Guía de rodaje: cuatro avisos falsos en el rodaje real de VHR4908 (SKBO, PIREP `MYbdxdJ5NGnWNbOQ`,

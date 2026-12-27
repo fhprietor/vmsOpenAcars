@@ -2876,6 +2876,79 @@ Los datos vivos de los tests están en
 `vmsOpenACars.Tests/Fixtures/route-airspace-2026-11-16.json` (capturado el 16/11/2026): polígono real
 de SKR11, piernas reales que la cruzan, límites reales de SKR17 y SVR2508 y la ruta real del OFP.
 
+## El corredor del procedimiento planificado (v1.1.3)
+
+**Caso que lo motiva — PIREP `NnBoVyqDoQrenRwO`** (VHR5555, SKCG→SKCC del 26/12/2026, `vmsOpenACars/1.1.2`):
+la STAR `DIMI2F` (RWY 16) de SKCC la sirve NavData con DIMIL **13.000 `+`**, CC805 10.000 `+`, CC804
+8.000 `+`, CC803 6.000 `+`, CC422 5.000 `+`, CC808 4.500 `+`, CC801 3.600 `+` y CC415 3.200 `+`
+(`+` = en o por encima de, columna *ALTITUD +/AT/-* del AIP). El piloto la voló y el PIREP quedó
+`RESTRICTED SKR50`.
+
+**Lo que dicen los datos reales.** SKR50, street-restricted de Aerocivil (ENR 6.2, carta
+reglamentaria SKR50 SKCC/CUC), es **GND / 18.000 ft**, con el polígono de once puntos que sirve
+NavData `aip-skr50` (idéntico al AIP y a la lista DoD AP1A, «To 18000', CONT., COLOMBIAN AIR FORCE»).
+La STAR se solapa con él:
+
+| Punto | Posición | Dentro de SKR50 | Distancia al borde |
+|---|---|---|---|
+| DIMIL | 8.412778,-73.138611 | sí | **7,67 NM** (12,2 km) |
+| CC805 | 8.353183,-72.905892 | no | 1,68 NM fuera |
+| CC804 | 8.313369,-72.750767 | no | 5,93 NM fuera |
+| CC803 | 8.273017,-72.593794 | sí | 0,12 NM |
+| CC422/808/801/415 | — | no | 1,97 / 4,71 / 7,47 / 7,60 NM fuera |
+
+La pierna DIMIL→CC805 sale del polígono al **82 %** del tramo (8.3639,-72.9476). Es decir: volar la
+STAR con sus mínimos obliga a bajar de 18.000 ft dentro de la zona (a DIMIL le quedan 13.000 ft de
+mínimo y CC805 pide 10.000 `+` solo 2,4 NM después del borde). La autorización es de ATC —APP Cúcuta
+119.9, coordinada con la consola militar URANO 126.3 MHz— y el ACARS no la ve.
+
+**Lo que hizo el avión (posiciones del ACARS):** entró en el polígono a las 16:08:01 a 22.323 ft; cruzó
+18.000 ft dentro a las ~16:10:05 (8.5135,-73.2702, sobre la pierna de entrada **ELB→DIMIL**); salió a
+las ~16:13:39 (8.3636,-72.9465) a ~11.244 ft → **3 min 35 s** dentro por debajo del techo. Paso por los
+fixes comparado con el mínimo `+`: DIMIL 14.993 (+1.993), CC805 10.611 (+611), CC804 8.905 (+905),
+CC803 6.024 (+24), CC422 4.991 (−9, ruido de muestreo), CC808 4.503 (+3), CC801 3.728 (+128), CC415
+3.280 (+80). El piloto no bajó de los mínimos. El prefile ya había avisado (`route_warning`: SKR50 /
+CUCUTA, GND–18000ft AGL, pierna CC804–CC803) y el piloto lo acusó (`route_ack = 1`). La marca en vuelo
+se produce en `AirspaceMonitorService.CheckPosition` → `OnAirspaceAlert` → `LogBoundedAirspace` →
+`FlightManager.RegisterAirspaceViolation`.
+
+**La regla (`Helpers/ProcedureCorridor`).**
+
+- `Trail(waypoints, procedureFixes)`: traza del procedimiento en el navlog = el **ancla de entrada**
+  (el waypoint anterior al primer fix; en la STAR, la pierna que entra —ELB→DIMIL—; en el SID el
+  aeródromo de salida) seguida de los fixes consecutivos del procedimiento. Se corta al primer
+  waypoint que no es del procedimiento: la aerovía o la aproximación no entran.
+- `IsInsideTrail(trail, lat, lon, corridorNm = 5.0)`: distancia mínima (tramos) ≤ 5 NM —el mismo
+  ancho que `RouteCorridor.ArrivalCorridorNm`—.
+- `ResolveProcedure(planIdents, procedures, runwayHint)`: pista (o `ALL`) y más fixes coincidentes;
+  es el que ya usaba `ProcedureRestrictionTracker` (ahora compartido).
+- `IsInsidePlannedProcedure(plan, lat, lon)`: resuelve SID y STAR desde la caché de NavData
+  (`GetSids`/`GetStars`, ya cargados por el tracker) y prueba ambas trazas. **Sin plan, sin navlog o
+  sin procedimiento devuelve `false`**: degradar sin datos; no se suprime una invasión por suposición.
+- Integración: `MainViewModel.LogBoundedAirspace` evalúa la posición de `_fsuipc` en el momento del
+  aviso; dentro del corredor **sigue el registro y el OSD** (con el sufijo `— inside planned procedure`
+  en el log) y **no llama a `RegisterAirspaceViolation`**. Fuera del corredor, el comportamiento es el
+  de siempre. Sigue sin ser una invasión `Danger` (`AirspaceViolationPolicy`).
+
+**El prefile (phpVMS, respuesta 33 §3).** El servidor no cambia el `route_warning` (es un hecho
+geométrico y lo consumen otros clientes); aceptó que el **cliente** muestre el aviso como informativo
+si el cruce cae dentro del corredor del procedimiento. `ProcedureCorridor.IsWarningInProcedure(plan,
+warning, airspaces)` localiza el tramo del aviso (`Leg`, `CC804–CC803`) en el navlog, toma la zona
+cuyo `Name` coincide con `warning.Area` (solo `Prohibited`/`Restricted`), y muestrea el tramo a
+≤0,15 NM: si **algún punto del tramo que está dentro del polígono** cae a ≤5 NM de la traza del
+SID/STAR, el aviso es informativo. En ese caso `MainViewModel.ReviewRouteBeforeConnectAsync` registra
+`Log_RouteWarningInProcedure` y continúa **sin ventana de «RUTA REVISADA» ni `route_ack`**; fuera del
+corredor, la ventana bloqueante de siempre; sin plan/zona/tramo/waypoints degrada a `false` (comportamiento
+de siempre). El campo `route_warning` del servidor se guarda igual, así que el contrato y el informe
+del servidor no cambian. En VHR5555 el aviso era `CC804–CC803` (CC803 a 0,12 NM dentro) y pasa a ser
+informativo. En `NnBoVyqDoQrenRwO` phpVMS confirmó (33 §1) que `restricted_airspace` fuerza PENDING sin
+tocar la nota y que el PIREP ya se aceptó el 26/12 (VHR035, 17:15:11 UTC).
+
+**Tests (`ProcedureCorridorTests`, 9):** traza real de DIMI2F con ELB como ancla; traza del SID
+`BIVI1B` del navlog SKRG→SKBQ; seis posiciones reales del vuelo dentro de SKR50 (a ≤0,1 NM de la
+traza); VULNO (11,77 NM), CC423 (6,83) y SKCC (7,54) fuera del corredor; degradación sin datos; y la
+resolución por pista/fixes. Suite: **1.480**.
+
 ## API phpVMS — endpoints verificados
 
 Comprobado en vivo contra la instalación de producción, no deducido de la documentación.

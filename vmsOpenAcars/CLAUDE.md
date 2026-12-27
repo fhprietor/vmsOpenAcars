@@ -4,7 +4,7 @@
 
 Cliente ACARS de escritorio (Windows Forms, .NET 4.8, C# 7.3) que conecta simuladores de vuelo con aerolíneas virtuales basadas en phpVMS v7. Lee datos del simulador vía FSUIPC/XUIPC y los envía a la API REST de phpVMS.
 
-**Versión actual:** v1.1.2  
+**Versión actual:** v1.1.3  
 **Marca visible:** FDA-ACARS; el nombre técnico (repo, solución, namespaces, exe/config, AppData, source_name, User-Agent y cifrado NavData) sigue siendo vmsOpenAcars.
 **IDE:** Visual Studio 2017 (compilar siempre desde el IDE, nunca desde CLI)
 
@@ -62,7 +62,7 @@ sesión o de máquina**. Lo que no está en un archivo, no existe.
   las otras reglas. Nunca suprimir una acción por una suposición.
 
 **Idioma**
-- `Languages/es.json` y `en.json` se mantienen **simétricos** (hoy 609 claves cada uno): toda
+- `Languages/es.json` y `en.json` se mantienen **simétricos** (hoy 610 claves cada uno): toda
   clave que se añade o se quita va en los dos.
 - **Antes de escribir un rótulo, mirar si la clave ya existe**: los `.json` tienen claves definidas y sin
   cablear (128 contadas en v0.9.45, casi todo `Fp_*` y `Status_*`), y **un rótulo de botón o de casilla
@@ -389,6 +389,12 @@ GND–FL999, permanente) porque el plan de SimBrief pasaba por dentro; el ACARS 
   es el que se enseña; el local solo cuando el servidor no avisó.
 - **`Danger` no es violación** (`Helpers/AirspaceViolationPolicy`): se pinta, no manda el PIREP a
   revisión. De los **10 PIREP** que el cliente marcó, **2 eran `Danger`**.
+- **En vuelo, dentro del corredor del procedimiento planificado no se marca** (v1.1.3,
+  `Helpers/ProcedureCorridor`): si el punto está a ≤5 NM de la traza del SID/STAR del navlog,
+  `LogBoundedAirspace` avisa (registro y OSD) pero no llama a `RegisterAirspaceViolation`. **En el
+  prefile** el `route_warning` dentro del corredor es informativo (sin «RUTA REVISADA» ni `route_ack`;
+  phpVMS 33 §3). Caso `NnBoVyqDoQrenRwO` (DIMI2F nace 7,7 NM dentro de SKR50); detalle en
+  `Docs/architecture.md`.
 - **Verificado de punta a punta el 16/11/2026** (PIREP `aYZP527BrpMMkGAz`, cancelado): el prefile con
   el `navlog` del 863 devolvió `route_warning = {"area":"SKR11 / BARRANQUILLA","limits":"GND–FL999",
   "leg":"KAGEM–EVPIP","action":"revisar_ruta"}` y guardó `route_airspace`/`route_limits`/`route_leg`
@@ -628,16 +634,7 @@ falso «AIRCRAFT MISMATCH» con el avión correcto (PMDG B77L en MSFS 2024, bloq
   simulador, y desde la 1.0.9 lo hace por notación (`MD11F` ≡ `MD11`, sin `F` final): el plan
   tiene que ser el del avión asignado, aunque SimBrief lo publique con otro de sus nombres.
 
-**En X-Plane el tipo sale del `.acf` (v0.9.49).** XPUIPC **no publica** el tipo (`0x0618` vacío) y su
-`0x3D00` es el nombre de la **carpeta** (`ToLissA320_V1p2p1`), de donde se deducía `A320` en un avión
-cuyo `.acf` dice **`A20N`**. `Helpers/XPlaneAcfIdentity.cs` lee `P acf/_ICAO` del `.acf` cargado
-(carpeta del `0x3D00` + raíz del proceso; consenso de los varios `.acf`) y **`AircraftTypeSource` dice
-de dónde salió el designador**: `AcfFile` manda sobre el título y un `TitleGuess` **solo compara por
-familia**. `FamilyKey` agrupa A19/A20/A21/A31/A32 —`A320` y `A20N` no comparten prefijo—. Detalle en
-`Docs/architecture.md`; el origen se persiste en `flights.aircraft_type_source`.
-
-**Un mensaje largo no comparte caja con los botones**: en `EcamDialog` va en un panel con
-`AutoScroll`/`Dock.Fill` y los botones en `Dock.Bottom` (`FitToMessage`); ver `Docs/architecture.md`.
+**En X-Plane el tipo sale del `.acf` (v0.9.49).** XPUIPC no publica el tipo (`0x0618` vacío) y su `0x3D00` es la **carpeta**; `Helpers/XPlaneAcfIdentity.cs` lee `P acf/_ICAO` del `.acf` y **`AircraftTypeSource`** dice de dónde salió el designador (`flights.aircraft_type_source`). Detalle en `Docs/architecture.md`.
 
 ## Detección de fases — umbrales
 
@@ -719,7 +716,7 @@ El índice de archivos está en **`Docs/architecture.md`**.
 
 ## Tests
 
-`vmsOpenACars.Tests/` (proyecto hermano de `vmsOpenACars`, en la solución). **1471 tests** (1 se omite sola).
+`vmsOpenACars.Tests/` (proyecto hermano de `vmsOpenACars`, en la solución). **1480 tests** (1 se omite sola).
 **v1.0.23**: los flaps se rotulan por el detente del 777 (`1/5/15/20/25/30`) en el registro y el
 aterrizaje, y la banda 8 de `FlapsScale` separa el 25 del 30 (PIREP `37GLbJaaaar1OLZY`); detalle en
 `Docs/architecture.md`.

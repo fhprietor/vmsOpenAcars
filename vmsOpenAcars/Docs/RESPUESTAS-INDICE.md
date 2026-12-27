@@ -27,7 +27,8 @@ anterior queda como histórico.
 | 28 | `RESPUESTA-VMSOPENACARS-28-DUMP-ACARS-CIERRE.md` | 09/12/2026 | Cierre del hilo: sin cambios en la 30, qué se comprobará en el primer vuelo prefiliado y los dos pendientes nuestros de la 1.0.21 | Histórico |
 | 29 | `RESPUESTA-VMSOPENACARS-29-DUMP-ACARS-RUTA.md` | 09/12/2026 | Ruta materializada verificada (41 puntos, `order` contiguo) y los dos cambios de la 1.0.21 en producción | Histórico |
 | 30 | `RESPUESTA-VMSOPENACARS-30-MANTENIMIENTO-AEROPUERTOS.md` | 15/12/2026 | La tabla de aeropuertos de phpVMS se desactualiza: propuesta de consulta a NavData **a demanda** y el reporte del ACARS como detector opcional | Histórico |
-| 31 | `RESPUESTA-VMSOPENACARS-31-APROXIMACION-CIRCULAR.md` | 19/12/2026 | Aproximación circular: modo circular de la compuerta estabilizada (400 ft, sin velocidad ni descenso, alabeo 30°) y los cinco campos nuevos en `stabilized.params` que tiene que publicar phpVMS | **Vigente** |
+| 31 | `RESPUESTA-VMSOPENACARS-31-APROXIMACION-CIRCULAR.md` | 19/12/2026 | Aproximación circular: modo circular de la compuerta estabilizada (400 ft, sin velocidad ni descenso, alabeo 30°) y los cinco campos nuevos en `stabilized.params` que tiene que publicar phpVMS | Histórico (cerrado el 19/12/2026, revisión `2026-12-19.1`) |
+| 32 | `RESPUESTA-VMSOPENACARS-32-ZONA-RESTRINGIDA-PROCEDIMIENTO.md` | 27/12/2026 | Zona restringida y procedimiento planificado: la marca de SKR50 en el PIREP `NnBoVyqDoQrenRwO` (VHR5555, SKCC); SKR50 no está mal, la STAR DIMI2F nace dentro; el ACARS 1.1.3 no marca en vuelo dentro del corredor del SID/STAR (≤5 NM) | **Vigente** |
 
 **Nota de la numeración**: las **21** y **22** se escribieron antes de fijar la regla del nombre y
 conservan el suyo, porque ya salieron. La **23** fue el primer documento con el formato nuevo y quedó
@@ -38,7 +39,7 @@ reemplazada por la **24**, que repite el estado completo con la revision `2026-1
 
 ---
 
-## Qué queda pendiente de VHOLAR, a día de la 31
+## Qué queda pendiente de VHOLAR, a día de la 33
 
 | Punto | Qué necesitamos |
 |---|---|
@@ -52,3 +53,5 @@ reemplazada por la **24**, que repite el estado completo con la revision `2026-1
 | ~~Dump: `route` (type=1) materializada~~ | **Cerrado** (29): verificada con `2epGaGGJAmBZ3NKO`, 41 puntos, `order` 0…40 e idéntica en `/route` (29, §1) |
 | Mantenimiento de la tabla de aeropuertos (30) | Que phpVMS consulte NavData **a demanda** al servir `/api/airports/{icao}` y actualice `lat`/`lon`/`elevation`; decidir si el ACARS reporta discrepancias (§4). **Abierto** |
 | ~~Parámetros de aproximación circular (31)~~ | **Cerrado** (phpVMS 32): publicados en la revisión `2026-12-19.1` — `gate_agl_circling_ft=400`, `circling_axis_deg=30`, `circling_bank_max_deg=30`, `circling_detect_agl_ft=1500`, `circling_detect_dwell_s=10`; verificado en el cable el 19/12/2026 |
+| ~~Zona restringida y procedimiento planificado (32)~~ | **Cerrado** (phpVMS 33, 27/12/2026): `restricted_airspace` manda el PIREP a PENDING sin tocar la nota; el PIREP `NnBoVyqDoQrenRwO` ya se aceptó el 26/12 (VHR035); el corredor del prefile se hace en el cliente (aviso informativo, sin `route_ack`; **hecho en la 1.1.3**); la referencia AGL de SKR50 y el ciclo 2612 vencido los traslada phpVMS a NavData. `route_warning` del servidor sin cambios |
+| Etiqueta `AGL` de SKR50 y ciclo 2612 vencido | **Trasladado por phpVMS a NavData** (respuesta 33, §4); pendiente de NavData |

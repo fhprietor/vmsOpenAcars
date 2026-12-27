@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
+using vmsOpenAcars.Helpers;
 using vmsOpenAcars.Models;
 using vmsOpenAcars.Models.NavData;
 using vmsOpenAcars.Services;
@@ -42,15 +43,17 @@ namespace vmsOpenAcars.ViewModels
             {
                 if (plan?.Waypoints == null || plan.Waypoints.Count == 0) return;
 
+                // La resolución del procedimiento se comparte con `ProcedureCorridor` (la usa para
+                // no marcar una invasión que se está volando dentro del procedimiento planificado).
                 NavProcedure sidProc = null, starProc = null;
                 if (!string.IsNullOrEmpty(plan.Origin))
-                    sidProc = ResolveProcedure(
+                    sidProc = ProcedureCorridor.ResolveProcedure(
                         plan.Waypoints.Where(w => (w.Stage ?? "CRZ") == "CLB" && w.Type != "apt")
                                       .Select(w => w.Ident).ToList(),
                         NavDataClient.GetSids(plan.Origin), plan.OriginRunway);
 
                 if (!string.IsNullOrEmpty(plan.Destination))
-                    starProc = ResolveProcedure(
+                    starProc = ProcedureCorridor.ResolveProcedure(
                         plan.Waypoints.Where(w => (w.Stage ?? "CRZ") == "DSC" && w.Type != "apt")
                                       .Select(w => w.Ident).ToList(),
                         NavDataClient.GetStars(plan.Destination), plan.DestinationRunway);
@@ -127,31 +130,6 @@ namespace vmsOpenAcars.ViewModels
                 _procFixIdx++;
                 _procFixAnnounced = false;
             }
-        }
-
-        private static NavProcedure ResolveProcedure(
-            IList<string> planIdents, IList<NavProcedure> procedures, string runwayHint)
-        {
-            if (procedures == null || procedures.Count == 0 || planIdents.Count == 0)
-                return null;
-
-            NavProcedure best      = null;
-            int          bestScore = 0;
-
-            foreach (var proc in procedures)
-            {
-                if (!string.IsNullOrEmpty(runwayHint) && !string.IsNullOrEmpty(proc.Runway)
-                    && !proc.Runway.Equals(runwayHint, StringComparison.OrdinalIgnoreCase)
-                    && !proc.Runway.Equals("ALL", StringComparison.OrdinalIgnoreCase))
-                    continue;
-
-                if (proc.Legs == null) continue;
-                var legIdents = new HashSet<string>(
-                    proc.Legs.Select(l => l.Fix ?? ""), StringComparer.OrdinalIgnoreCase);
-                int score = planIdents.Count(id => legIdents.Contains(id));
-                if (score > bestScore) { bestScore = score; best = proc; }
-            }
-            return best;
         }
 
         private static double HaversineNm(double lat1, double lon1, double lat2, double lon2)

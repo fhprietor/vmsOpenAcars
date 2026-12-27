@@ -83,6 +83,7 @@
     <!-- La comprobación de ruta por segmentos (v0.9.73): SKR11 mide 72x53 nm y el tramo real
          DIBAM-EGOKU (153,7 nm) la cruza con los dos extremos fuera. -->
     <Compile Include="RouteAirspaceCheckTests.cs" />
+    <Compile Include="ProcedureCorridorTests.cs" />
     <!-- Danger deja de ser violación (v0.9.73): en la auditoría de 10 PIREP marcados, 2 eran Danger. -->
     <Compile Include="AirspaceViolationPolicyTests.cs" />
     <!-- Lectura defensiva del route_warning del prefile y acuse route_ack en el PIREP. -->

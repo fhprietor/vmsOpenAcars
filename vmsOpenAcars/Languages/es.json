@@ -439,6 +439,7 @@
   "Log_RouteCorrectionChosen": "⛔ Vuelo no iniciado: corrige la ruta en SimBrief y vuelve a cargar el OFP — {0}",
   "Log_RouteReviewDismissed": "⚠️ Aviso de ruta cerrado sin contestar (se sigue, sin acuse): {0}",
   "Log_RouteReviewUnavailable": "⚠️ Aviso de ruta sin ventana para preguntar (se sigue y NO queda acuse): {0}",
+  "Log_RouteWarningInProcedure": "ℹ️ Aviso de ruta dentro del procedimiento planificado (informativo, sin acuse): {0}",
   "Log_RouteCheckLocalHit": "⚠️ Comprobación local de ruta: {0} cruce(s) de zona acotada — {1}",
   "RouteReview_Title": "REVISIÓN DE RUTA",
   "RouteReview_Header": "⚠️ REVISIÓN DE RUTA ANTES DEL DESPEGUE",
