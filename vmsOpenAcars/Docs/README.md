@@ -10,6 +10,7 @@ silencio y llegaron a publicarse versiones con 5 releases de retraso.
 |---|---|---|
 | `BRIEFING.md` | **Pilotos** | Guía de usuario: configuración, flujo de vuelo, scoring, mapa, LOGBOOK |
 | `PRIMEROS_PASOS.md` | **Pilotos nuevos** | Alta en phpVMS, API key, descarga e instalación |
+| `NOTAS-PILOTOS-1.1.4.md` | **Pilotos** | Los avisos de la aerolínea (company NOTAMs) se muestran al arrancar y quedan registrados completos en la pantalla del log; sin conexión se reutiliza la última copia y se descartan los caducados |
 | `NOTAS-PILOTOS-1.1.3.md` | **Pilotos** | La entrada en una zona restringida dentro del corredor del procedimiento planificado (SID/STAR del navlog, ≤ 5 NM) avisa pero no marca el PIREP para revisión (VHR5555, SKCC) |
 | `NOTAS-PILOTOS-1.1.2.md` | **Pilotos** | Guía de rodaje: hold-short solo en la calle activa, lado del giro correcto, banda por punto de espera y «fuera de ruta» a la calle siguiente del plan (VHR4908, SKBO) |
 | `NOTAS-PILOTOS-1.1.1.md` | **Pilotos** | Aproximación circular (compuerta 400 ft, sin velocidad ni descenso, alabeo 30°) y proxy móvil opcional para la app Android **FDA-ACARS Mobile** |
@@ -44,6 +45,8 @@ silencio y llegaron a publicarse versiones con 5 releases de retraso.
 | `CONTRATO-PARAMETROS-ACARS.md` | **VHOLAR / dev** | Contrato del endpoint `/api/acars/parameters`, **en vigor**: forma del JSON, **la magnitud que se pasa a cada banda** (§2.4, lo que faltaba), validación en cliente, caché y degradación. Revisión verificada `2026-12-07.3` |
 | `PARAMETROS-ADMINISTRABLES.md` | **Diseño** | Inventario de los parámetros del cliente candidatos a administrarse desde el servidor, por grupos y con su riesgo. Sin código |
 | `RESPUESTAS-INDICE.md` | **VHOLAR / dev** | Índice y convención de la serie de respuestas: numeradas, autocontenidas y sin tocar las enviadas |
+| `RESPUESTA-VMSOPENACARS-33-COMPANY-NOTAMS.md` | **VHOLAR / dev** | **33** — Company NOTAMs: contrato de la respuesta 34 aceptado e implementado en 1.1.4 (login, endpoint, copia sin conexión y verificación en vivo) |
+| `RESPUESTA-PHPVMS-34-COMPANY-NOTAMS-LOGIN.md` | **Equipo de phpVMS** | **34** — Respuesta a nuestra solicitud: `company_notams` en el login exitoso, mismo documento y orden que el endpoint, filtro y audiencia; uso recomendado por el cliente |
 | `RESPUESTA-VMSOPENACARS-32-ZONA-RESTRINGIDA-PROCEDIMIENTO.md` | **VHOLAR / dev** | **32** — Zona restringida y procedimiento planificado: la marca de SKR50 en el PIREP `NnBoVyqDoQrenRwO`; SKR50 (GND–18.000 ft) y la STAR DIMI2F se solapan; el ACARS 1.1.3 no marca en vuelo dentro del corredor del SID/STAR (≤ 5 NM); cuatro preguntas |
 | `RESPUESTA-VMSOPENACARS-31-APROXIMACION-CIRCULAR.md` | **VHOLAR / dev** | **31** — Aproximación circular: modo circular de la compuerta estabilizada (400 ft, sin velocidad ni descenso, alabeo 30°) y los cinco campos nuevos en `stabilized.params` que tiene que publicar phpVMS |
 | `RESPUESTA-PHPVMS-33-ZONA-RESTRINGIDA-PROCEDIMIENTO.md` | **Equipo de phpVMS** | **33** — Respuesta a la 32: `restricted_airspace` manda el PIREP a revisión (PENDING, sin tocar la nota); el PIREP `NnBoVyqDoQrenRwO` ya se aceptó el 26/12 (VHR035); el corredor del prefile se hace en el cliente (aviso informativo, sin `route_ack`); etiqueta `AGL` y ciclo 2612 a NavData |

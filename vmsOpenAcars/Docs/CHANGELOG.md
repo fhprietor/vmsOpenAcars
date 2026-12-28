@@ -2,6 +2,52 @@
 
 ---
 
+## [1.1.4] — 28/12/2026
+
+**Avisos de la aerolínea (`company_notams`) desde el servidor (VHOLAR, respuesta 34 del
+28/12/2026).** El login exitoso (`POST /api/auth/login`, 200) añade el documento `company_notams`
+—el mismo que `GET /api/acars/company-notams`: `version`, `generated_at`, `count`, `data`— y el
+cliente lo recibe, lo pinta y lo reutiliza sin conexión. Antes de esta versión el cliente **no
+leía** el campo ni consultaba el endpoint: los avisos de la aerolínea se perdían.
+
+- **Lectura aditiva en el login.** `AuthLoginContract` lee `company_notams` con su propio `try`:
+  si el campo falta (servidor anterior), no es un objeto o llega ilegible, `CompanyNotams = null` y
+  el login sigue siendo bueno. Un aviso nunca puede dejar al piloto sin entrar.
+- **Contrato puro** (`Helpers/CompanyNotamsContract`): `Parse`/`FromToken`, fechas a UTC con el
+  `Z` del contrato, `count` recalculado con los avisos que de verdad hay, y
+  `SeverityKey` (`critical` → `Notams_SeverityCritical`, `warning`/`caution` →
+  `Notams_SeverityWarning`, resto → `Notams_SeverityInfo`). **No reordena**: el orden
+  crítico → precaución → información y, dentro de cada severidad, inicio más reciente primero lo
+  garantiza el servidor y se conserva tal cual.
+- **Arranques sin login** (`Services/CompanyNotamsService`): `GET /api/acars/company-notams` con
+  `x-api-key`, timeout 10 s, **nunca lanza**. Si no contesta, reutiliza la última copia guardada en
+  `%APPDATA%\vmsOpenAcars\company_notams.json` y le quita los avisos caducados (`starts_at` vacío o
+  cumplido, `ends_at` vacío o futuro). La audiencia «ocultar a certificados» no se decide en el
+  cliente: se consulta al servidor en cada arranque y la copia es solo el respaldo sin red.
+- **Lo que trajo el login manda en ese arranque** (`CompanyNotamsService.RememberFromLogin` desde
+  `AuthService`): el servidor acaba de aplicar filtro y orden y no se vuelve a preguntar lo mismo.
+  La copia se guarda también para el siguiente arranque.
+- **Ventana** (`UI/Forms/CompanyNotamsForm`): un único modal al arrancar la ventana principal (antes
+  de Ajustes y de las actualizaciones), con cabecera de severidad por color, referencia, vigencia y
+  actualización en UTC, cuerpo con desplazamiento y botón de cierre; si es copia de caché, un aviso
+  ámbar lo dice. No bloquea ni condiciona ningún vuelo: es lectura, no una puerta.
+- **También en la pantalla del log** (`Helpers/CompanyNotamsText` y `MainViewModel`): cada aviso se
+  registra completo en el log visible —cabecera `📢 [SEVERIDAD] TÍTULO`, referencia, vigencia,
+  actualización y cuerpo—, no solo el contador. Se inserta en orden inverso porque
+  `UIService.AddLog` escribe al principio del `RichTextBox`: el resultado final queda con el resumen
+  arriba y los avisos en el orden del servidor (crítico → precaución → información). El color de la
+  línea sigue la severidad y la copia sin conexión va en ámbar. Así el piloto puede releer los avisos
+  sin el modal delante y el registro conserva el texto recibido.
+- **Verificado en vivo el 28/12/2026**: `GET https://vholar.co/api/acars/company-notams` con la
+  clave de `App.config` devolvió **200**, `version: "v1"`, `count: 1`, aviso `OM-A REV 7 TRNG
+  COURSE` (severity `info`, `ends_at: 2027-03-31T23:59:00Z`). **No verificado**: el 200 del login
+  con el campo nuevo (hace falta la contraseña del piloto; queda fijado por los tests del contrato
+  con el ejemplo literal de la respuesta 34).
+- **Idiomas**: claves nuevas `Notams_*` y `Log_CompanyNotam*` en `es.json`/`en.json` (625 claves
+  cada uno). Tests nuevos: `CompanyNotamsContractTests` (12), que incluyen el login con y sin el
+  campo, el cuerpo real del `GET` del 28/12/2026 (`Fixtures/company-notams-2026-12-28.json`) y el
+  bloque que se registra en el log. Suite: **1.492** (1 omitido).
+
 ## [1.1.3] — 27/12/2026
 
 **Marca de espacio aéreo restringido dentro del procedimiento planificado (PIREP `NnBoVyqDoQrenRwO`,

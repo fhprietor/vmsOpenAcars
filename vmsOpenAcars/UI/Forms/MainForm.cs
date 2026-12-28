@@ -210,6 +210,10 @@ namespace vmsOpenAcars.UI.Forms
                 // ni clave. Los Ajustes se abren antes que nada; la comprobación de actualizaciones va
                 // después para no tapar el diálogo con otro aviso.
                 LogConfigBootstrap();
+                // Los avisos de la aerolínea van antes de los Ajustes y de las actualizaciones: si el
+                // servidor acaba de traerlos en el login (o los publica en el endpoint), el piloto
+                // tiene que verlos sin tener que cerrar antes otra ventana.
+                await ShowCompanyNotamsAsync();
                 if (OpenSettingsOnStart)
                 {
                     OpenSettingsOnStart = false;
@@ -217,6 +221,32 @@ namespace vmsOpenAcars.UI.Forms
                 }
                 await CheckForUpdatesAsync();
             };
+        }
+
+        /// <summary>
+        /// **Enseña los avisos de la aerolínea** una vez por arranque, si los hay. El documento ya
+        /// viene filtrado y ordenado por el servidor (respuesta 34 de VHOLAR); aquí solo se pinta.
+        /// Un fallo al mostrarlo se registra y no detiene el arranque.
+        /// </summary>
+        private async Task ShowCompanyNotamsAsync()
+        {
+            try
+            {
+                if (_viewModel == null) return;
+
+                CompanyNotamsResult result = await _viewModel.LoadCompanyNotamsAsync();
+                if (result == null || result.Document == null || result.Count == 0) return;
+
+                using (var dialog = new CompanyNotamsForm(result.Document,
+                                                          result.Source == CompanyNotamsSource.Cache))
+                {
+                    dialog.ShowDialog(this);
+                }
+            }
+            catch (Exception ex)
+            {
+                _uiService?.AddLog("⚠️ " + ex.Message, Theme.Warning);
+            }
         }
 
         /// <summary>

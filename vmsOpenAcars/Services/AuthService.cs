@@ -58,7 +58,15 @@ namespace vmsOpenAcars.Services
                     try { body = await response.Content.ReadAsStringAsync().ConfigureAwait(false); }
                     catch { /* sin cuerpo: el código de estado ya dice lo que hay que decir */ }
 
-                    return AuthLoginContract.Parse((int)response.StatusCode, body);
+                    LoginResult result = AuthLoginContract.Parse((int)response.StatusCode, body);
+                    if (result.Outcome == LoginOutcome.Ok)
+                    {
+                        // El login trae ya los avisos filtrados y ordenados (respuesta 34): se
+                        // recuerdan para la ventana principal y para la copia sin conexión. Nunca
+                        // puede tumbar el login: RememberFromLogin no lanza.
+                        CompanyNotamsService.RememberFromLogin(result.CompanyNotams);
+                    }
+                    return result;
                 }
             }
             catch (Exception ex)

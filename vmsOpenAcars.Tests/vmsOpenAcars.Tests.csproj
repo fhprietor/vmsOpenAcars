@@ -247,6 +247,11 @@
     <Compile Include="SingleInstanceTests.cs" />
     <Compile Include="SqlitePragmaTests.cs" />
     <Compile Include="AuthLoginContractTests.cs" />
+    <Compile Include="CompanyNotamsContractTests.cs" />
+    <!-- Cuerpo literal de GET /api/acars/company-notams del 28/12/2026 (respuesta 34 de VHOLAR). -->
+    <Content Include="Fixtures\company-notams-2026-12-28.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
     <Compile Include="SimbriefAircraftMatchTests.cs" />
     <Compile Include="StabilizedApproachGateTests.cs" />
     <Compile Include="PirepLandingWeatherTests.cs" />

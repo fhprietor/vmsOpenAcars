@@ -531,6 +531,8 @@
     <Compile Include="Helpers\SingleInstance.cs" />
     <Compile Include="Helpers\SqlitePragma.cs" />
     <Compile Include="Helpers\AuthLoginContract.cs" />
+    <Compile Include="Helpers\CompanyNotamsContract.cs" />
+    <Compile Include="Helpers\CompanyNotamsText.cs" />
     <Compile Include="Helpers\StabilizedApproachGate.cs" />
     <Compile Include="Helpers\GroundBeaconPolicy.cs" />
     <Compile Include="Helpers\TechLogContract.cs" />
@@ -543,7 +545,9 @@
     <Compile Include="Services\AuthService.cs" />
     <Compile Include="Services\TechLogService.cs" />
     <Compile Include="Services\AcarsParametersService.cs" />
+    <Compile Include="Services\CompanyNotamsService.cs" />
     <Compile Include="UI\Forms\LoginForm.cs" />
+    <Compile Include="UI\Forms\CompanyNotamsForm.cs" />
     <Compile Include="UI\Forms\TechLogReportForm.cs" />
     <None Include="Languages\en.json" />
     <None Include="Languages\es.json" />

@@ -915,6 +915,66 @@ namespace vmsOpenAcars.ViewModels
         /// <summary>Revisión aplicada en el último vuelo. Va al `notes` del PIREP.</summary>
         internal string LastParametersRevision { get; private set; }
 
+        /// <summary>
+        /// **Pide los avisos de la aerolínea** una vez por arranque: lo que trajo el login manda en
+        /// ese arranque; si no hubo login, se consulta `/api/acars/company-notams` y, sin red, se
+        /// reutiliza la última copia guardada. La ventana principal decide cómo enseñarlos.
+        /// Nunca lanza: el servicio degrada y aquí solo queda el motivo en el registro.
+        /// </summary>
+        internal async Task<CompanyNotamsResult> LoadCompanyNotamsAsync()
+        {
+            CompanyNotamsResult result = await CompanyNotamsService.AcquireAsync(
+                AppConfig.VmsApiUrl, AppConfig.VmsApiKey).ConfigureAwait(true);
+
+            if (result == null) return null;
+
+            if (result.Document == null)
+            {
+                if (!string.IsNullOrEmpty(result.Note))
+                    OnLog?.Invoke("ℹ️ " + result.Note, Theme.SecondaryText);
+                return result;
+            }
+
+            if (result.Count == 0) return result;
+
+            // Los avisos quedan también en la pantalla del log, no solo en el modal: el piloto
+            // puede releerlos después y el registro conserva el texto tal como se recibió.
+            // `UIService.AddLog` inserta al principio del RichTextBox, así que se recorren al revés
+            // para que el orden final sea el del servidor (crítico → precaución → información) y
+            // el resumen quede arriba del todo.
+            for (int i = result.Document.Data.Count - 1; i >= 0; i--)
+            {
+                CompanyNotam notam = result.Document.Data[i];
+                string block = CompanyNotamsText.LogBlock(notam);
+                if (string.IsNullOrWhiteSpace(block)) continue;
+                OnLog?.Invoke(block, SeverityColor(notam.Severity));
+            }
+
+            if (result.Source == CompanyNotamsSource.Cache)
+                OnLog?.Invoke(_("Log_CompanyNotamsCached", result.Count), Theme.Warning);
+            else
+                OnLog?.Invoke(_("Log_CompanyNotams", result.Count), Theme.SecondaryText);
+
+            return result;
+        }
+
+        /// <summary>Color de la línea del log según la severidad del aviso (el cuerpo va con ella).</summary>
+        private static Color SeverityColor(string severity)
+        {
+            switch ((severity ?? string.Empty).Trim().ToLowerInvariant())
+            {
+                case "critical":
+                case "crit":
+                    return Theme.Danger;
+                case "warning":
+                case "warn":
+                case "caution":
+                    return Theme.Warning;
+                default:
+                    return Theme.SecondaryText;
+            }
+        }
+
         public SimbriefPlan ActivePlan => _flightManager?.ActivePlan;
 
         public void UpdateProcedureOverrides(

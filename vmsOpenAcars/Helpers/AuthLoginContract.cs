@@ -25,6 +25,12 @@ namespace vmsOpenAcars.Helpers
         /// <summary>`ident` del piloto (`VHR017`), para saludarlo por su nombre si viene.</summary>
         internal string PilotIdent { get; set; }
         internal string PilotName { get; set; }
+        /// <summary>
+        /// Los avisos de la aerolínea que el login añade en el 200 (respuesta 34 de VHOLAR,
+        /// 28/12/2026). `null` si el servidor no manda el campo o llega ilegible: el login sigue
+        /// siendo bueno y el cliente consulta `/api/acars/company-notams`.
+        /// </summary>
+        internal CompanyNotamsDocument CompanyNotams { get; set; }
         /// <summary>Texto del error para el log/la pantalla, sin credenciales dentro.</summary>
         internal string Detail { get; set; }
     }
@@ -88,6 +94,7 @@ namespace vmsOpenAcars.Helpers
                 bool created = false;
                 string ident = null;
                 string name = null;
+                CompanyNotamsDocument companyNotams = null;
 
                 try
                 {
@@ -103,6 +110,8 @@ namespace vmsOpenAcars.Helpers
                             ident = (string)user["ident"];
                             name = (string)user["name"];
                         }
+                        // Campo aditivo (VHOLAR 34): un objeto raro o ausente no invalida el login.
+                        companyNotams = ReadCompanyNotams(root);
                     }
                 }
                 catch
@@ -122,6 +131,7 @@ namespace vmsOpenAcars.Helpers
                 result.Created = created;
                 result.PilotIdent = ident;
                 result.PilotName = name;
+                result.CompanyNotams = companyNotams;
                 return result;
             }
 
@@ -151,6 +161,17 @@ namespace vmsOpenAcars.Helpers
             }
 
             return result;
+        }
+
+        /// <summary>
+        /// Lee `company_notams` sin que un fallo pueda invalidar el login: este campo es aditivo y
+        /// el bloque exterior del `Parse` trata cualquier excepción como «la respuesta no es válida».
+        /// Con `try` propio aquí, un aviso raro deja `CompanyNotams = null` y el login sigue bueno.
+        /// </summary>
+        private static CompanyNotamsDocument ReadCompanyNotams(JObject root)
+        {
+            try { return CompanyNotamsContract.FromToken(root["company_notams"]); }
+            catch { return null; }
         }
 
         /// <summary>El mensaje del cuerpo si phpVMS manda uno (`message`/`error`), sin volcar el JSON.</summary>

@@ -4,7 +4,7 @@
 
 Cliente ACARS de escritorio (Windows Forms, .NET 4.8, C# 7.3) que conecta simuladores de vuelo con aerolíneas virtuales basadas en phpVMS v7. Lee datos del simulador vía FSUIPC/XUIPC y los envía a la API REST de phpVMS.
 
-**Versión actual:** v1.1.3  
+**Versión actual:** v1.1.4  
 **Marca visible:** FDA-ACARS; el nombre técnico (repo, solución, namespaces, exe/config, AppData, source_name, User-Agent y cifrado NavData) sigue siendo vmsOpenAcars.
 **IDE:** Visual Studio 2017 (compilar siempre desde el IDE, nunca desde CLI)
 
@@ -62,7 +62,7 @@ sesión o de máquina**. Lo que no está en un archivo, no existe.
   las otras reglas. Nunca suprimir una acción por una suposición.
 
 **Idioma**
-- `Languages/es.json` y `en.json` se mantienen **simétricos** (hoy 610 claves cada uno): toda
+- `Languages/es.json` y `en.json` se mantienen **simétricos** (hoy 625 claves cada uno): toda
   clave que se añade o se quita va en los dos.
 - **Antes de escribir un rótulo, mirar si la clave ya existe**: los `.json` tienen claves definidas y sin
   cablear (128 contadas en v0.9.45, casi todo `Fp_*` y `Status_*`), y **un rótulo de botón o de casilla
@@ -98,7 +98,7 @@ sesión o de máquina**. Lo que no está en un archivo, no existe.
 - **Cada respuesta es un documento NUEVO y autocontenido**, no una actualización del anterior:
   `RESPUESTA-VMSOPENACARS-NN-TEMA.md`, con `NN` consecutivo **global** de dos dígitos.
 - **Un documento enviado no se toca nunca.** Si algo cambia, sale el siguiente número y el anterior queda
-  como histórico. Los `01` y `02` se escribieron antes de la regla y conservan su nombre.
+  como histórico.
 - **Cada uno repite el estado vigente completo**, para que el destinatario no tenga que releer nada.
 - El índice (`Docs/RESPUESTAS-INDICE.md`) se actualiza **en el mismo cambio** que el documento.
 **Versionado**
@@ -157,6 +157,9 @@ decide el servidor, no una lista en el binario.
   sanción), `circling_detect_agl_ft` (1500) y `circling_detect_dwell_s` (10); ver `Docs/architecture.md`.
 - **Fixture real**: `vmsOpenACars.Tests/Fixtures/acars-parameters-2026-12-19.json` es el cuerpo literal
   del cable; los `ScoringParametersWiringTests` **alteran** una banda para probar el enganche.
+## Avisos de la aerolínea (`company_notams`) — v1.1.4
+
+Ver `Docs/architecture.md` → "Avisos de la aerolínea".
 ## Scoring — `Services/ScoringService.cs`
 
 17 criterios + 1 bonificación. Parte de 100, deduce (mín 0), luego bonus (máx 100):
@@ -716,7 +719,7 @@ El índice de archivos está en **`Docs/architecture.md`**.
 
 ## Tests
 
-`vmsOpenACars.Tests/` (proyecto hermano de `vmsOpenACars`, en la solución). **1480 tests** (1 se omite sola).
+`vmsOpenACars.Tests/` (proyecto hermano de `vmsOpenACars`, en la solución). **1492 tests** (1 se omite sola).
 **v1.0.23**: los flaps se rotulan por el detente del 777 (`1/5/15/20/25/30`) en el registro y el
 aterrizaje, y la banda 8 de `FlapsScale` separa el 25 del 30 (PIREP `37GLbJaaaar1OLZY`); detalle en
 `Docs/architecture.md`.
