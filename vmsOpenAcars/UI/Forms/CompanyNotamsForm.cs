@@ -1,31 +1,39 @@
 using System;
 using System.Drawing;
 using System.Windows.Forms;
+using vmsOpenAcars.Controls;
 using vmsOpenAcars.Helpers;
+using vmsOpenAcars.UI;
 using static vmsOpenAcars.Helpers.L;
 
 namespace vmsOpenAcars.UI.Forms
 {
     /// <summary>
     /// **Los avisos de la aerolínea** (company NOTAMs) que el servidor manda en el login o por
-    /// `GET /api/acars/company-notams`. Es una lectura, no una puerta: un botón para cerrar y el
-    /// documento entero a la vista, en el orden que trajo el servidor.
+    /// `GET /api/acars/company-notams`.
     ///
-    /// El texto se pinta en un `RichTextBox` de solo lectura y con desplazamiento: un NOTAM real puede
-    /// ocupar muchas líneas y la ventana no puede crecer hasta salirse de la pantalla. El color de la
-    /// severidad (crítico / precaución / información) se aplica a la cabecera de cada aviso; el
-    /// cuerpo va en gris claro para que se lea sin fatiga.
+    /// Misma piel que el resto de la aplicación: barra de título propia y arrastrable como la del
+    /// `EcamDialog` (nada de la barra gris de Windows), el contenido en una pantalla `McduDisplayPanel`
+    /// con su marco de carcasa y el cierre en una tecla `McduKeyButton`. Es una lectura, no una
+    /// puerta: un botón para cerrar y el documento entero a la vista, en el orden que trajo el
+    /// servidor.
+    ///
+    /// El texto se pinta en un `RichTextBox` de solo lectura y con desplazamiento: un NOTAM real
+    /// puede ocupar muchas líneas y la ventana no crece hasta salirse de la pantalla. El color de
+    /// la severidad (crítico / precaución / información) se aplica a la cabecera de cada aviso; el
+    /// cuerpo va en blanco de la pantalla para que se lea sin fatiga.
     /// </summary>
     internal sealed class CompanyNotamsForm : Form
     {
-        private static readonly Color Background = Color.FromArgb(20, 30, 40);
-        private static readonly Color ListBackground = Color.FromArgb(10, 16, 24);
-        private static readonly Color NormalText = Color.FromArgb(210, 220, 230);
-        private static readonly Color MutedText = Color.FromArgb(150, 165, 180);
+        private static readonly Color Chrome = Color.FromArgb(30, 40, 50);
+        private static readonly Color ChromeEdge = Color.FromArgb(100, 180, 255);
+        private static readonly Color MutedText = McduPalette.LcdDim;
 
         private readonly CompanyNotamsDocument _document;
         private readonly bool _fromCache;
         private Font _boldFont;
+        private bool _dragging;
+        private Point _dragStart;
 
         internal CompanyNotamsForm(CompanyNotamsDocument document, bool fromCache)
         {
@@ -38,65 +46,115 @@ namespace vmsOpenAcars.UI.Forms
         {
             Text = _("Notams_Title");
             StartPosition = FormStartPosition.CenterParent;
-            FormBorderStyle = FormBorderStyle.Sizable;
-            MaximizeBox = false;
+            FormBorderStyle = FormBorderStyle.None;
             MinimizeBox = false;
-            ClientSize = new Size(760, 560);
-            MinimumSize = new Size(560, 360);
-            BackColor = Background;
+            MaximizeBox = false;
+            ClientSize = new Size(820, 600);
+            BackColor = Color.FromArgb(20, 30, 40);
             ForeColor = Color.White;
             Font = new Font("Segoe UI", 9F);
-            _boldFont = new Font("Segoe UI", 10F, FontStyle.Bold);
+            Padding = new Padding(2);
+            _boldFont = new Font("Consolas", 10F, FontStyle.Bold);
 
-            var header = new Label
+            Paint += (s, e) =>
             {
-                Dock = DockStyle.Top,
-                Height = 46,
-                Text = _("Notams_Heading", _document.Data.Count),
-                Font = new Font("Segoe UI", 13F, FontStyle.Bold),
-                ForeColor = Color.Cyan,
-                TextAlign = ContentAlignment.MiddleLeft,
-                Padding = new Padding(18, 0, 18, 0)
+                using (var pen = new Pen(ChromeEdge, 1))
+                    e.Graphics.DrawRectangle(pen, 0, 0, ClientSize.Width - 1, ClientSize.Height - 1);
             };
 
-            Label cacheNote = null;
-            if (_fromCache)
-            {
-                cacheNote = new Label
-                {
-                    Dock = DockStyle.Top,
-                    Height = 34,
-                    Text = _("Notams_FromCache"),
-                    ForeColor = Color.FromArgb(240, 180, 90),
-                    Padding = new Padding(18, 0, 18, 0),
-                    TextAlign = ContentAlignment.MiddleLeft
-                };
-            }
+            Panel pnlTitle = BuildTitleBar();
+            Panel pnlBottom = BuildBottomBar();
+            Control pnlContent = BuildContent();
 
-            var bottom = new Panel
+            // El último añadido se queda antes con su borde (prioridad de docking): primero el
+            // contenido, después el pie y por último la barra de título.
+            Controls.Add(pnlContent);
+            Controls.Add(pnlBottom);
+            Controls.Add(pnlTitle);
+
+            CancelButton = _closeButton;
+            AcceptButton = _closeButton;
+        }
+
+        private McduKeyButton _closeButton;
+
+        private Panel BuildTitleBar()
+        {
+            var pnlTitle = new Panel
+            {
+                Dock = DockStyle.Top,
+                Height = 38,
+                BackColor = Chrome
+            };
+
+            var title = new Label
+            {
+                Text = _("Notams_Title"),
+                Font = new Font("Consolas", 12F, FontStyle.Bold),
+                ForeColor = Color.Cyan,
+                Location = new Point(12, 9),
+                AutoSize = true,
+                BackColor = Chrome
+            };
+
+            var btnClose = new McduKeyButton
+            {
+                Text = "✕",
+                Font = new Font("Arial", 12F, FontStyle.Bold),
+                Size = new Size(30, 25),
+                Location = new Point(pnlTitle.ClientSize.Width - 35, 6),
+                LegendColor = McduLegend.Danger,
+                Anchor = AnchorStyles.Top | AnchorStyles.Right
+            };
+            btnClose.Click += (s, e) => { DialogResult = DialogResult.Cancel; Close(); };
+
+            pnlTitle.Controls.Add(title);
+            pnlTitle.Controls.Add(btnClose);
+
+            AttachDrag(pnlTitle);
+            AttachDrag(title);
+            pnlTitle.Resize += (s, e) => btnClose.Location = new Point(pnlTitle.ClientSize.Width - 35, 6);
+
+            return pnlTitle;
+        }
+
+        private Panel BuildBottomBar()
+        {
+            var pnlBottom = new Panel
             {
                 Dock = DockStyle.Bottom,
                 Height = 54,
-                BackColor = Background
+                BackColor = Chrome
             };
 
-            var close = new Button
+            _closeButton = new McduKeyButton
             {
                 Text = _("BtnClose"),
+                Font = new Font("Consolas", 9F, FontStyle.Bold),
                 Size = new Size(140, 34),
-                Anchor = AnchorStyles.Top | AnchorStyles.Right,
-                Location = new Point(bottom.ClientSize.Width - 158, 10),
-                BackColor = Color.FromArgb(40, 80, 120),
-                ForeColor = Color.White,
-                FlatStyle = FlatStyle.Flat,
+                LegendColor = McduLegend.Confirm,
                 DialogResult = DialogResult.Cancel
             };
+            _closeButton.Click += (s, e) => Close();
 
-            var bodyHost = new Panel
+            // La tecla se alinea a la derecha con el mismo `Anchor` que usa el resto de diálogos.
+            pnlBottom.Controls.Add(_closeButton);
+            _closeButton.Location = new Point(pnlBottom.ClientSize.Width - 158, 10);
+            _closeButton.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            pnlBottom.Resize += (s, e) =>
+                _closeButton.Location = new Point(pnlBottom.ClientSize.Width - 158, 10);
+
+            return pnlBottom;
+        }
+
+        private Control BuildContent()
+        {
+            var display = new McduDisplayPanel
             {
                 Dock = DockStyle.Fill,
-                Padding = new Padding(12, 4, 12, 12),
-                BackColor = Background
+                Margin = new Padding(8, 4, 8, 4),
+                Title = _("Notams_Heading", _document.Data.Count),
+                Annotation = "UTC"
             };
 
             var browser = new RichTextBox
@@ -104,28 +162,51 @@ namespace vmsOpenAcars.UI.Forms
                 Dock = DockStyle.Fill,
                 ReadOnly = true,
                 BorderStyle = BorderStyle.None,
-                BackColor = ListBackground,
-                ForeColor = NormalText,
+                BackColor = McduPalette.LcdBackground,
+                ForeColor = McduPalette.LcdWhite,
                 Font = new Font("Consolas", 9.5F),
                 DetectUrls = false,
                 ScrollBars = RichTextBoxScrollBars.Vertical,
                 WordWrap = true
             };
-            bodyHost.Controls.Add(browser);
 
-            bottom.Controls.Add(close);
-            // El último añadido se queda antes con su borde (prioridad de docking): el cuerpo va
-            // primero, luego el pie, luego la nota de caché y por último la cabecera. Así la
-            // cabecera ocupa la primera franja, la nota la siguiente y el `RichTextBox` el resto.
-            Controls.Add(bodyHost);
-            Controls.Add(bottom);
-            if (cacheNote != null) Controls.Add(cacheNote);
-            Controls.Add(header);
-
-            AcceptButton = close;
-            CancelButton = close;
+            // `McduDisplayPanel` deja su `DisplayRectangle` libre para el contenido; el aviso de
+            // caché va arriba del texto, dentro de la propia pantalla.
+            display.Controls.Add(browser);
+            if (_fromCache)
+            {
+                var cacheNote = new Label
+                {
+                    Dock = DockStyle.Top,
+                    Height = 26,
+                    Text = _("Notams_FromCache"),
+                    ForeColor = McduPalette.LcdAmber,
+                    BackColor = McduPalette.LcdBackground,
+                    Font = new Font("Consolas", 9F),
+                    TextAlign = ContentAlignment.MiddleLeft
+                };
+                display.Controls.Add(cacheNote);
+            }
 
             Populate(browser);
+            return display;
+        }
+
+        private void AttachDrag(Control control)
+        {
+            control.MouseDown += (s, e) =>
+            {
+                if (e.Button != MouseButtons.Left) return;
+                _dragging = true;
+                _dragStart = new Point(e.X, e.Y);
+            };
+            control.MouseMove += (s, e) =>
+            {
+                if (!_dragging) return;
+                Point p = PointToScreen(e.Location);
+                Location = new Point(p.X - _dragStart.X, p.Y - _dragStart.Y);
+            };
+            control.MouseUp += (s, e) => _dragging = false;
         }
 
         private void Populate(RichTextBox box)
@@ -138,8 +219,9 @@ namespace vmsOpenAcars.UI.Forms
 
             for (int i = 0; i < _document.Data.Count; i++)
             {
-                if (i > 0) Append(box, "────────────────────────────────────────────" + Environment.NewLine,
-                                  Color.FromArgb(50, 65, 80), false);
+                if (i > 0)
+                    Append(box, "────────────────────────────────────────────" + Environment.NewLine,
+                           McduPalette.Seam, false);
                 AppendNotam(box, _document.Data[i]);
             }
         }
@@ -152,7 +234,7 @@ namespace vmsOpenAcars.UI.Forms
             Append(box, "[" + _(CompanyNotamsContract.SeverityKey(notam.Severity)) + "]  ",
                    severityColor, true);
             Append(box, (notam.Title ?? string.Empty) + Environment.NewLine,
-                   Color.White, true);
+                   McduPalette.LcdWhite, true);
 
             if (!string.IsNullOrWhiteSpace(notam.Reference))
                 Append(box, _("Notams_Reference", notam.Reference) + Environment.NewLine, MutedText, false);
@@ -167,10 +249,10 @@ namespace vmsOpenAcars.UI.Forms
 
             if (!string.IsNullOrWhiteSpace(notam.Body))
             {
-                Append(box, Environment.NewLine, NormalText, false);
-                Append(box, notam.Body.Trim() + Environment.NewLine, NormalText, false);
+                Append(box, Environment.NewLine, McduPalette.LcdWhite, false);
+                Append(box, notam.Body.Trim() + Environment.NewLine, McduPalette.LcdWhite, false);
             }
-            Append(box, Environment.NewLine, NormalText, false);
+            Append(box, Environment.NewLine, McduPalette.LcdWhite, false);
         }
 
         private static Color SeverityColor(string severity)
@@ -179,13 +261,13 @@ namespace vmsOpenAcars.UI.Forms
             {
                 case "critical":
                 case "crit":
-                    return Color.FromArgb(255, 105, 105);
+                    return McduPalette.LcdRed;
                 case "warning":
                 case "warn":
                 case "caution":
-                    return Color.FromArgb(245, 200, 90);
+                    return McduPalette.LcdAmber;
                 default:
-                    return Color.FromArgb(120, 200, 255);
+                    return McduPalette.LcdCyan;
             }
         }
 
@@ -198,7 +280,7 @@ namespace vmsOpenAcars.UI.Forms
             box.SelectionColor = color;
             box.SelectionFont = bold ? _boldFont : box.Font;
             box.AppendText(text);
-            box.SelectionColor = NormalText;
+            box.SelectionColor = McduPalette.LcdWhite;
             box.SelectionFont = box.Font;
         }
 

@@ -16,7 +16,8 @@ registrados en la pantalla del log.
   información. Un aviso «ocultar a certificados» deja de aparecer cuando tienes la certificación
   OM-A vigente de la revisión actual; lo decide el servidor en cada consulta.
 - **No cambia nada del vuelo ni de la puntuación**: la ventana de avisos es solo lectura y no
-  bloquea el despacho ni el PIREP.
+  bloquea el despacho ni el PIREP. La ventana usa la misma piel de la aplicación (barra de título
+  propia, pantalla tipo MCDU y tecla de cierre), no una ventana gris de Windows.
 
 ## Lo que hay que saber
 

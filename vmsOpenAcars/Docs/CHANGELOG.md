@@ -30,7 +30,10 @@ leía** el campo ni consultaba el endpoint: los avisos de la aerolínea se perd�
 - **Ventana** (`UI/Forms/CompanyNotamsForm`): un único modal al arrancar la ventana principal (antes
   de Ajustes y de las actualizaciones), con cabecera de severidad por color, referencia, vigencia y
   actualización en UTC, cuerpo con desplazamiento y botón de cierre; si es copia de caché, un aviso
-  ámbar lo dice. No bloquea ni condiciona ningún vuelo: es lectura, no una puerta.
+  ámbar lo dice. **Con la piel de la aplicación**: barra de título propia y arrastrable (sin la
+  barra gris de Windows), contenido en una pantalla `McduDisplayPanel` y el cierre en una tecla
+  `McduKeyButton`, como el `EcamDialog`. No bloquea ni condiciona ningún vuelo: es lectura, no una
+  puerta.
 - **También en la pantalla del log** (`Helpers/CompanyNotamsText` y `MainViewModel`): cada aviso se
   registra completo en el log visible —cabecera `📢 [SEVERIDAD] TÍTULO`, referencia, vigencia,
   actualización y cuerpo—, no solo el contador. Se inserta en orden inverso porque
