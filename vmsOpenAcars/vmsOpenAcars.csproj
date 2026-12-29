@@ -498,6 +498,8 @@
     <Compile Include="Controls\McduSurface.cs">
       <SubType>Component</SubType>
     </Compile>
+    <Compile Include="Controls\FlightInfoPanel.cs" />
+    <Compile Include="Controls\FlightStatusPanel.cs" />
     <Compile Include="UpdateChecker.cs" />
     <Compile Include="ViewModels\MainViewModel.cs" />
     <Compile Include="ViewModels\AcarsReporter.cs" />
@@ -539,6 +541,9 @@
     <Compile Include="Helpers\BusyScope.cs" />
     <Compile Include="Helpers\LandingRateBands.cs" />
     <Compile Include="Helpers\AcarsParameters.cs" />
+    <Compile Include="Helpers\WindowFit.cs" />
+    <Compile Include="Helpers\FlightStatusCard.cs" />
+    <Compile Include="Helpers\InstrumentGeometry.cs" />
     <Compile Include="Helpers\AcarsParamsPolicy.cs" />
     <Compile Include="Helpers\ScoringParameters.cs" />
     <Compile Include="Services\ApiKeyStore.cs" />

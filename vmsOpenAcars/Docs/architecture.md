@@ -4495,3 +4495,51 @@ contraseña del piloto); queda fijado con el ejemplo literal de la respuesta 34 
 `CompanyNotamsContractTests` (12 tests, con el cuerpo real del `GET` en
 `Fixtures/company-notams-2026-12-28.json`). Las claves `Notams_*`/`Log_CompanyNotams*` están en los dos
 idiomas (625 claves cada uno).
+
+---
+
+## Las dos tarjetas de la ventana (v1.1.5)
+
+El panel **Flight Information** (fila 2, 220 px) y la tarjeta superior **OFP / FLIGHT STATUS** (fila 1,
+100 px) son dos controles propios que dibujan en `OnPaint`, opacos y con doble búfer. Nada de
+`BackColor = Transparent` sobre superficie pintada (misma regla que `McduKeyRenderer`).
+
+### `Controls/FlightInfoPanel.cs`
+
+- Cinco bloques en dos bandas (58 % / 42 %): **ENGINES**, **FLIGHT** y **FUEL** arriba; **PROGRESS**
+  y **STATUS** abajo. Los anchos son proporciones del control (32/39/28 % arriba, 42/58 % abajo), sin
+  coordenadas fijas.
+- El arco de los relojes mide 270°: 0 % en 225°, 50 % en 360° y 100 % en 495° (`ArcAngleDeg`,
+  `ArcSweepFor` de `Helpers/InstrumentGeometry`, puro y con test). La escala del motor es N1/N2 en
+  jet, par % en turbohélice o RPM en pistón; el color del arco es verde estable, ámbar en marcha sin
+  estabilizar y gris parado.
+- Las cintas de IAS y ALT usan `TapeOffsetPx(value, centro, semiescala, semialto)`; el centro es el
+  valor actual. La escala de VS aplica el mismo desplazamiento con semiescala ±2000 fpm.
+- La barra de combustible pinta FOB/INI con `FuelNow/FuelInit` y marca 1000 kg (ámbar) y 500 kg
+  (rojo) en la unidad del plan (en lbs se convierte el umbral).
+- La escala de flaps sale de `FlapSetting.DetentLabels(familia)`/`DetentEnds(familia)`: la misma
+  tabla `BandsFor` que `FlapSetting.Interpret`, sin copia (A320 `0/1+F/2/3/FULL`; 737
+  `UP/1/2/5/10/15/25/30/40`; 747 y 777 `UP/1/5/10/20/25/30`). El valor va en la línea de FLAPS y la
+  aguja sin texto encima. Si la familia no tiene tabla no se inventa escala: se pinta el porcentaje.
+- La telemetría no da EGT, ni fuel flow, ni lectura por pata de tren: el panel no los finge; N2 y
+  reversa sí, la barra de combustible es total y los tres cuadrados de tren comparten `IsGearDown`.
+
+### `Controls/FlightStatusPanel.cs`
+
+- `FlightStatusSnapshot` lleva los textos que compone `Helpers/FlightStatusCard` (puro, con test):
+  `FlightLabel`, `IdentityTail`, `OriginDest`, `Procedures` y `OfpLine`; y el estado: fase,
+  aire/tierra y la fila 3 (cuenta atrás o viento/OAT/ISA).
+- La **cuenta atrás de salida** es la de la 1.1.4 (`_lblDepartureCdw`): visible en `Idle`/`Boarding`
+  con `ScheduledOutTime`/`ScheduledOffTime`; formato `MM:SS`/`H:MM`/`+MM:SS` y semáforo ±5/±10 min en
+  `FormatCountdown` y `CountdownSeverityFor`.
+- `STATE` lee `fm.IsOnGround` directamente (`GROUND` ámbar / `AIRBORNE` verde / `---` sin sim).
+- `WIND`, `OAT` e `ISA` salen de `RawTelemetryData`; la desviación ISA es `OAT − (15 − 0,001981 × alt)`
+  con la tropopausa en 36089 ft (constantes de `GetMachString`).
+- `UIService.UpdatePhase`/`UpdateAirStatus` (cableados a `OnPhaseChanged`/`OnAirStatusChanged`) piden
+  `UpdateFlightInfoPanel()`, que rehace la foto y repinta; ya no tocan etiquetas.
+
+### Ventana y filas
+
+`mainLayout`: cabecera 46, tarjeta 100, panel de vuelo 220, Incoming porcentual (294 px en 1024×728),
+botones 42 y estado 26. `Helpers/WindowFit.Fit` recorta el alto al área de trabajo (en 1366×768 son
+728 px con la barra de tareas) y `ScreenFor`/`CenterInScreen` recolocan la ventana.

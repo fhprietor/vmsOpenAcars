@@ -51,15 +51,10 @@ namespace vmsOpenAcars.UI.Forms
         private McduDisplayPanel pnlIncoming;
         public Label lblTitle;
         public Label lblSubTitle;
-        public Label _lblFlightNo;
-        public Label _lblDepArr;
         public Label _lblDuration;
-        public Label lblPhase;
-        public Label lblAir;
         public Label lblRoute;
         public Label _lblRoute;
         public Label _lblFuel;
-        public Label _lblAircraft;
         public Label _lblAlternate;
         public Label _lblType;
         public Label _lblRegistration;
@@ -88,43 +83,20 @@ namespace vmsOpenAcars.UI.Forms
         private bool _isFlightActive = false;
 
         // Controles del Flight Information Panel - PROGRESO
-        private Label _lblRestante;
-        private Label _lblTiempoAire;
 
         // AERODINÁMICA
-        private Label _lblIas;
-        private Label _lblGs;
-        private Label _lblVs;
 
         // FUEL
-        private Label _lblFuelInit;
-        private Label _lblFuelCurrent;
-        private Label _lblFuelUsed;
 
         // ALTITUD
-        private Label _lblAltitudeVal;
-        private Label _lblCruiseVal;
-        private Label _lblAglVal;
-        private Label _lblQnhVal;
 
         // SISTEMAS
-        private Label _lblGear;
-        private Label _lblFlaps;
-        private Label _lblSpoilers;
-        private Label _lblAutobrake;
-        private Label _lblAutopilot;
-        private Label _lblStabilized;
 
         // STATUS BAR RADIO
         private Label _lblCom1;
         private Label _lblNav1;
 
         // FMA PLAN LINES + DEPARTURE COUNTDOWN
-        private Label _lblFmaPlanLine1;
-        private Label _lblFmaPlanLine2;
-        private Label _lblFmaPlanLine3;
-        private Label _lblDepartureCdw;
-        private SimbriefPlan _lastRenderedPlan;
 
         // METAR PANEL
         private Label[]         _metarLabels         = new Label[4];
@@ -133,18 +105,12 @@ namespace vmsOpenAcars.UI.Forms
         private Color[]         _metarConditionColors = new[] { McduPalette.LcdDim, McduPalette.LcdDim, McduPalette.LcdDim, McduPalette.LcdDim };
 
         // LUCES
-        private Label _lblNavLight;
-        private Label _lblBeaconLight;
-        private Label _lblLandingLight;
-        private Label _lblTaxiLight;
-        private Label _lblStrobeLight;
 
         // Motores compacto
-        private Label _lblEng1Val;
-        private Label _lblEng2Val;
 
         // MOTORES
-        private Controls.EngineMonitorPanel _engineMonitorPanel;
+        private Controls.FlightInfoPanel _flightInfo;
+        private Controls.FlightStatusPanel _flightStatus;
 
 
         // ========== VIEWMODEL Y SERVICIOS ==========
@@ -590,6 +556,10 @@ namespace vmsOpenAcars.UI.Forms
             if (screenIndex >= 0 && screenIndex < Screen.AllScreens.Length)
             {
                 Screen targetScreen = Screen.AllScreens[screenIndex];
+                // Centrar con el alto recortado: si la ventana es más alta que el área de trabajo, el
+                // cálculo de arriba da una `Y` negativa y la fila de estado queda fuera de la pantalla.
+                this.Size = WindowFit.Fit(new Rectangle(0, 0, this.Width, this.Height),
+                    targetScreen.WorkingArea, this.MinimumSize).Size;
                 this.StartPosition = FormStartPosition.Manual;
                 this.Location = new Point(
                     targetScreen.WorkingArea.Left + (targetScreen.WorkingArea.Width - this.Width) / 2,
@@ -621,11 +591,15 @@ namespace vmsOpenAcars.UI.Forms
         {
 
             this.Text = $"{AppInfo.Name} — Flight Deck";
-            this.Size = new Size(1024, 768);
             // El ancho mínimo sale de la barra de botones: es ella la que no puede recortarse, porque
             // el panel no tiene `AutoScroll` y lo que no quepa no se puede pulsar. Con una sola
             // fuente, mover uno de los dos números no puede desalinearlos (MainButtonBarTests).
             this.MinimumSize = new Size(MainButtonBar.MinWindowWidth, 600);
+            // **El alto no puede pasarse del área de trabajo**: con 768 px de pantalla y ~40 de barra
+            // de tareas, pedir 768 dejaba la fila de estado (26 px) tapada por la barra. `Fit` deja el
+            // borde inferior por encima de ella (WindowFit, con test: 768 → 728).
+            this.Size = WindowFit.Fit(new Rectangle(0, 0, 1024, 768),
+                Screen.PrimaryScreen.WorkingArea, this.MinimumSize).Size;
             // La piel del MCDU, con su interruptor: apagada conserva colores y biseles y quita la textura.
             McduPalette.Textured = AppConfig.McduLook;
             this.BackColor = McduPalette.ChassisMid;
@@ -668,9 +642,14 @@ namespace vmsOpenAcars.UI.Forms
                         Rectangle windowRect = new Rectangle(left, top, width, height);
                         if (IsValidScreenPosition(windowRect))
                         {
+                            // **El tamaño guardado también se recorta al área de trabajo**: si un piloto
+                            // guardó la ventana en un monitor de 1080 y luego vuela en uno de 768, el
+                            // tamaño viejo dejaba la fila de estado otra vez bajo la barra de tareas.
+                            Screen targetScreen = ScreenFor(windowRect);
+                            Rectangle fitted = WindowFit.Fit(windowRect, targetScreen.WorkingArea, this.MinimumSize);
                             this.StartPosition = FormStartPosition.Manual;
-                            this.Location = new Point(left, top);
-                            this.Size = new Size(width, height);
+                            this.Location = fitted.Location;
+                            this.Size = fitted.Size;
                         }
                         else
                         {
@@ -712,11 +691,11 @@ namespace vmsOpenAcars.UI.Forms
                 RowCount = 6
             };
 
-            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 60));   // Row 0: Header
-            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 118));  // Row 1: FMA
+            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 46));   // Row 0: Header
+            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 100));  // Row 1: FMA
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 220));  // Row 2: Message (datos)
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));   // Row 3: Incoming Msg
-            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 50));   // Row 4: Buttons
+            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 42));   // Row 4: Buttons
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 26));   // Row 5: Status Bar
 
             this.Controls.Add(mainLayout);
@@ -821,14 +800,14 @@ namespace vmsOpenAcars.UI.Forms
             pnlHeader = new McduChassisPanel
             {
                 Dock = DockStyle.Fill,
-                Padding = new Padding(10)
+                Padding = new Padding(6)
             };
 
             // ===== LOGO =====
             PictureBox pbLogo = new PictureBox
             {
-                Size = new Size(40, 40),
-                Location = new Point(10, 10),
+                Size = new Size(32, 32),
+                Location = new Point(8, 7),
                 SizeMode = PictureBoxSizeMode.Zoom,
                 BackColor = McduPalette.ChassisHigh
             };
@@ -863,11 +842,11 @@ namespace vmsOpenAcars.UI.Forms
             lblTitle = new Label
             {
                 Text = _("MainTitle"),
-                Font = new Font("Consolas", 16, FontStyle.Bold),
+                Font = new Font("Consolas", 12, FontStyle.Bold),
                 // Grabado en oscuro sobre el plástico: el blanco se queda en 2,9:1 y el cian en 1,5:1.
                 ForeColor = McduPalette.Ink,
                 BackColor = McduPalette.ChassisHigh,
-                Location = new Point(60, 10),
+                Location = new Point(46, 4),
                 AutoSize = true
             };
 
@@ -876,10 +855,10 @@ namespace vmsOpenAcars.UI.Forms
             lblSubTitle = new Label
             {
                 Text = airlineName,
-                Font = new Font("Consolas", 12, FontStyle.Bold),
+                Font = new Font("Consolas", 9, FontStyle.Bold),
                 ForeColor = McduPalette.Ink,
                 BackColor = McduPalette.ChassisHigh,
-                Location = new Point(60, 35),
+                Location = new Point(46, 23),
                 AutoSize = true
             };
 
@@ -900,7 +879,7 @@ namespace vmsOpenAcars.UI.Forms
             {
                 Text        = "⚙️",
                 Font        = new Font("Segoe UI", 14, FontStyle.Regular),
-                Size        = new Size(40, 40),
+                Size        = new Size(32, 32),
                 LegendColor = McduLegend.Neutral,
                 Anchor      = AnchorStyles.Top | AnchorStyles.Right
             };
@@ -911,7 +890,7 @@ namespace vmsOpenAcars.UI.Forms
             {
                 Text        = "─",
                 Font        = new Font("Consolas", 14, FontStyle.Bold),
-                Size        = new Size(40, 40),
+                Size        = new Size(32, 32),
                 LegendColor = McduLegend.Neutral,
                 Anchor      = AnchorStyles.Top | AnchorStyles.Right
             };
@@ -922,7 +901,7 @@ namespace vmsOpenAcars.UI.Forms
             {
                 Text        = "▾",
                 Font        = new Font("Segoe UI", 12, FontStyle.Regular),
-                Size        = new Size(40, 40),
+                Size        = new Size(32, 32),
                 LegendColor = McduLegend.Neutral,
                 Anchor      = AnchorStyles.Top | AnchorStyles.Right
             };
@@ -939,14 +918,14 @@ namespace vmsOpenAcars.UI.Forms
             // Ajustar posiciones al redimensionar
             pnlHeader.Resize += (s, e) =>
             {
-                int rightMargin = 10;
-                int btnWidth = 40;
+                int rightMargin = 8;
+                int btnWidth = 32;
                 int spacing = 4;
 
                 // Posicionar: [lblVersion] [btnSettings] [btnTray] [btnMinimize]
-                btnMinimize.Location = new Point(pnlHeader.Width - btnWidth - rightMargin, 10);
-                btnTray.Location = new Point(btnMinimize.Left - btnWidth - spacing, 10);
-                btnSettings.Location = new Point(btnTray.Left - btnWidth - spacing, 10);
+                btnMinimize.Location = new Point(pnlHeader.Width - btnWidth - rightMargin, 7);
+                btnTray.Location = new Point(btnMinimize.Left - btnWidth - spacing, 7);
+                btnSettings.Location = new Point(btnTray.Left - btnWidth - spacing, 7);
 
                 // Calcular el centro vertical del botón
                 int buttonCenterY = btnSettings.Top + (btnSettings.Height / 2);
@@ -1054,6 +1033,7 @@ namespace vmsOpenAcars.UI.Forms
 
         private void InitializeMessageSection()
         {
+
             // ===== PANEL FLIGHT INFORMATION =====
             pnlMessageInfo = new McduDisplayPanel
             {
@@ -1061,81 +1041,15 @@ namespace vmsOpenAcars.UI.Forms
                 Title = _("FlightInfoTitle")
             };
 
-            // Layout principal — una sola columna (motores en topGrid)
-            var mainGrid = new TableLayoutPanel
+            // **El panel entero se pinta a mano** (v1.1.5): los cinco bloques del diseño aprobado
+            // (motores con arcos, vuelo con cintas, combustible con barra, progreso y estado). La
+            // geometría y los detentes de flaps viven en `InstrumentGeometry` y `FlapSetting`; aquí
+            // solo se le da el rectángulo.
+            _flightInfo = new Controls.FlightInfoPanel
             {
-                Dock = DockStyle.Fill,
-                ColumnCount = 1,
-                RowCount = 1,
-                Padding = new Padding(2),
-                BackColor = McduPalette.LcdBackground
+                Dock = DockStyle.Fill
             };
-            mainGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-
-            var leftGrid = new TableLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                ColumnCount = 1,
-                RowCount = 2,
-                Padding = new Padding(2),
-                BackColor = McduPalette.LcdBackground
-            };
-            leftGrid.RowStyles.Add(new RowStyle(SizeType.Percent, 40));
-            leftGrid.RowStyles.Add(new RowStyle(SizeType.Percent, 60));
-
-            // ===== FILA 1: PROGRESO · AERODINÁMICA · FUEL · MOTORES =====
-            var topGrid = new TableLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                ColumnCount = 4,
-                RowCount = 1,
-                Padding = new Padding(1),
-                BackColor = McduPalette.LcdBackground
-            };
-            topGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 27F));
-            topGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 27F));
-            topGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 23F));
-            topGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 23F));
-
-            var progressPanel = CreateCompactInfoCard(_("Panel_Progress"), out _lblProgress, out _lblRestante, out _lblTiempoAire);
-            _lblProgress.Text = "DIST: 0/0 NM"; _lblRestante.Text = "REST: 0 NM / ETA: --:--"; _lblTiempoAire.Text = "⏱️ T/A: 00:00:00";
-            topGrid.Controls.Add(progressPanel, 0, 0);
-
-            var aeroPanel = CreateCompactInfoCard(_("Panel_Aero"), out _lblIas, out _lblGs, out _lblVs);
-            _lblIas.Text = "IAS: --- kt"; _lblGs.Text = "GS: --- kt / MACH: ----"; _lblVs.Text = "VS: ---- fpm";
-            topGrid.Controls.Add(aeroPanel, 1, 0);
-
-            var fuelPanel = CreateCompactInfoCard(_("Panel_Fuel"), out _lblFuelInit, out _lblFuelCurrent, out _lblFuelUsed);
-            _lblFuelInit.Text = "INI: 0 kg"; _lblFuelCurrent.Text = "ACT: 0 kg"; _lblFuelUsed.Text = "USO: 0 kg";
-            topGrid.Controls.Add(fuelPanel, 2, 0);
-
-            topGrid.Controls.Add(CreateMotorCompactPanel(), 3, 0);
-            leftGrid.Controls.Add(topGrid, 0, 0);
-
-            // ===== FILA 2: ALTITUD · SISTEMAS · LUCES =====
-            var bottomGrid = new TableLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                ColumnCount = 3,
-                RowCount = 1,
-                Padding = new Padding(1),
-                BackColor = McduPalette.LcdBackground
-            };
-            bottomGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 28F));
-            bottomGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 36F));
-            bottomGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 36F));
-
-            var altPanel = CreateInfoCard(_("Panel_Altitude"), out _lblAltitudeVal, out _lblAglVal, out _lblCruiseVal, out _lblQnhVal);
-            _lblAltitudeVal.Text = "ALT: 0 ft"; _lblAglVal.Text = "AGL: 0 ft";
-            _lblCruiseVal.Text = "CRZ: ----"; _lblQnhVal.Text = "QNH: --- hPa";
-            bottomGrid.Controls.Add(altPanel, 0, 0);
-            bottomGrid.Controls.Add(CreateSistemasPanel(), 1, 0);
-            bottomGrid.Controls.Add(CreateLucesPanel(), 2, 0);
-
-            leftGrid.Controls.Add(bottomGrid, 0, 1);
-            mainGrid.Controls.Add(leftGrid, 0, 0);
-
-            pnlMessageInfo.Controls.Add(mainGrid);
+            pnlMessageInfo.Controls.Add(_flightInfo);
             mainLayout.Controls.Add(pnlMessageInfo, 0, 2);
 
             // ===== PANEL DE MENSAJES ENTRANTES (INCOMING MSG) =====
@@ -1180,387 +1094,22 @@ namespace vmsOpenAcars.UI.Forms
             mainLayout.Controls.Add(row3Split, 0, 3);
         }
 
-        private Panel CreateCompactInfoCard(string title, out Label label1, out Label label2, out Label label3)
-        {
-            var panel = new Panel { Dock = DockStyle.Fill, BackColor = McduPalette.LcdBackground, Margin = new Padding(1) };
-            var layout = new TableLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                ColumnCount = 1,
-                RowCount = 5,
-                BackColor = McduPalette.LcdBackground,
-                Padding = new Padding(3, 8, 3, 2)
-            };
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 14)); // título
-            for (int i = 0; i < 3; i++)
-                layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 13));
-            layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));  // espaciador: absorbe altura sobrante
-
-            layout.Controls.Add(new Label
-            {
-                Text = title,
-                Font = new Font("Consolas", 8, FontStyle.Bold),
-                ForeColor = McduPalette.LcdCyan,
-                Dock = DockStyle.Fill,
-                TextAlign = ContentAlignment.MiddleLeft,
-                Margin = Padding.Empty
-            }, 0, 0);
-
-            label1 = MakeSysLabel("");
-            label2 = MakeSysLabel("");
-            label3 = MakeSysLabel("");
-
-            layout.Controls.Add(label1, 0, 1);
-            layout.Controls.Add(label2, 0, 2);
-            layout.Controls.Add(label3, 0, 3);
-
-            panel.Controls.Add(layout);
-            return panel;
-        }
-        /// <summary>Panel SISTEMAS — título en fila 0 del TLP para evitar que tape la fila 1.</summary>
-        private Panel CreateSistemasPanel()
-        {
-            var panel = new Panel { Dock = DockStyle.Fill, BackColor = McduPalette.LcdBackground, Margin = new Padding(1) };
-            var layout = new TableLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                ColumnCount = 1,
-                RowCount = 8,
-                BackColor = McduPalette.LcdBackground,
-                Padding = new Padding(3, 8, 3, 2)
-            };
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 14)); // título
-            for (int i = 0; i < 6; i++)
-                layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 13));
-            layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));  // espaciador
-
-            layout.Controls.Add(new Label { Text = _("Panel_Systems"), Font = new Font("Consolas", 8, FontStyle.Bold), ForeColor = McduPalette.LcdCyan, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, Margin = Padding.Empty }, 0, 0);
-
-            _lblGear = MakeSysLabel("GEAR: ---");
-            _lblFlaps = MakeSysLabel("FLAPS: --");
-            _lblSpoilers = MakeSysLabel("SPOIL: RET");
-            _lblAutobrake = MakeSysLabel("A/BRK: ---");
-            _lblAutopilot = MakeSysLabel("A/P: OFF");
-            _lblStabilized = MakeSysLabel("");
-
-            layout.Controls.Add(_lblGear, 0, 1);
-            layout.Controls.Add(_lblFlaps, 0, 2);
-            layout.Controls.Add(_lblSpoilers, 0, 3);
-            layout.Controls.Add(_lblAutobrake, 0, 4);
-            layout.Controls.Add(_lblAutopilot, 0, 5);
-            layout.Controls.Add(_lblStabilized, 0, 6);
-            panel.Controls.Add(layout);
-            return panel;
-        }
-
-        /// <summary>Panel LUCES — título en fila 0 del TLP para evitar que tape la fila 1.</summary>
-        private Panel CreateLucesPanel()
-        {
-            var panel = new Panel { Dock = DockStyle.Fill, BackColor = McduPalette.LcdBackground, Margin = new Padding(1) };
-            var layout = new TableLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                ColumnCount = 1,
-                RowCount = 7,
-                BackColor = McduPalette.LcdBackground,
-                Padding = new Padding(3, 8, 3, 2)
-            };
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 14)); // título
-            for (int i = 0; i < 5; i++)
-                layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 13));
-            layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));  // espaciador
-
-            layout.Controls.Add(new Label { Text = _("Panel_Lights"), Font = new Font("Consolas", 8, FontStyle.Bold), ForeColor = McduPalette.LcdCyan, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, Margin = Padding.Empty }, 0, 0);
-
-            _lblNavLight = MakeSysLabel("● NAV: OFF");
-            _lblBeaconLight = MakeSysLabel("● BCN: OFF");
-            _lblLandingLight = MakeSysLabel("● LAND: OFF");
-            _lblTaxiLight = MakeSysLabel("● TAXI: OFF");
-            _lblStrobeLight = MakeSysLabel("● STROBE: OFF");
-
-            layout.Controls.Add(_lblNavLight, 0, 1);
-            layout.Controls.Add(_lblBeaconLight, 0, 2);
-            layout.Controls.Add(_lblLandingLight, 0, 3);
-            layout.Controls.Add(_lblTaxiLight, 0, 4);
-            layout.Controls.Add(_lblStrobeLight, 0, 5);
-            panel.Controls.Add(layout);
-            return panel;
-        }
-
-        /// <summary>Panel MOTORES — título en fila 0 del TLP para evitar que tape la fila 1.</summary>
-        private Panel CreateMotorCompactPanel()
-        {
-            var panel = new Panel { Dock = DockStyle.Fill, BackColor = McduPalette.LcdBackground, Margin = new Padding(1) };
-            var layout = new TableLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                ColumnCount = 1,
-                RowCount = 4,
-                BackColor = McduPalette.LcdBackground,
-                Padding = new Padding(3, 8, 3, 2)
-            };
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 14)); // título
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 13));
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 13));
-            layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));  // espaciador
-
-            layout.Controls.Add(new Label { Text = _("Panel_Engines"), Font = new Font("Consolas", 8, FontStyle.Bold), ForeColor = McduPalette.LcdCyan, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, Margin = Padding.Empty }, 0, 0);
-
-            _lblEng1Val = MakeSysLabel("ENG1: ---");
-            _lblEng2Val = MakeSysLabel("ENG2: ---");
-            layout.Controls.Add(_lblEng1Val, 0, 1);
-            layout.Controls.Add(_lblEng2Val, 0, 2);
-            panel.Controls.Add(layout);
-            return panel;
-        }
-
-        /// <summary>Label estándar para paneles de sistema.</summary>
-        private static Label MakeSysLabel(string text) => new Label
-        {
-            Text = text,
-            Font = new Font("Consolas", 8, FontStyle.Bold),
-            ForeColor = McduPalette.LcdGreenSoft,
-            Dock = DockStyle.Fill,
-            TextAlign = ContentAlignment.MiddleLeft,
-            Padding = new Padding(2, 0, 0, 0),
-            Margin = Padding.Empty
-        };
-        private Panel CreateEnginePanelCompact()
-        {
-            var panel = new Panel
-            {
-                Dock = DockStyle.Fill,
-                BackColor = McduPalette.LcdBackground,
-                Padding = new Padding(0),
-                Margin = new Padding(0)
-            };
-            // Habilitar DoubleBuffering
-            panel.GetType().GetProperty("DoubleBuffered",
-                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
-                .SetValue(pnlMessageInfo, true, null);
-
-            // Usar TableLayoutPanel para controlar el layout vertical
-            var layout = new TableLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                ColumnCount = 1,
-                RowCount = 3,
-                BackColor = McduPalette.LcdBackground,
-                Padding = new Padding(0),
-                Margin = new Padding(0)
-            };
-
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 15));  // Espaciador superior
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 18));  // Título
-            layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));  // Motores
-
-            // Espaciador
-            var topSpacer = new Panel
-            {
-                Dock = DockStyle.Fill,
-                BackColor = McduPalette.LcdBackground
-            };
-            layout.Controls.Add(topSpacer, 0, 0);
-
-            // Título
-            var lblTitle = new Label
-            {
-                Text = _("Panel_Engines"),
-                Font = new Font("Consolas", 8, FontStyle.Bold),
-                ForeColor = McduPalette.LcdCyan,
-                Dock = DockStyle.Fill,
-                TextAlign = ContentAlignment.MiddleLeft,
-                Padding = new Padding(3, 0, 0, 0)
-            };
-            layout.Controls.Add(lblTitle, 0, 1);
-
-            // Panel de motores
-            _engineMonitorPanel = new Controls.EngineMonitorPanel
-            {
-                Dock = DockStyle.Fill,
-                EngineCount = 2,
-                Margin = new Padding(0),
-                Padding = new Padding(0)
-            };
-            layout.Controls.Add(_engineMonitorPanel, 0, 2);
-
-            panel.Controls.Add(layout);
-            return panel;
-        }
-        private Panel CreateInfoCard(string title, out Label label1, out Label label2, out Label label3, out Label label4)
-        {
-            var panel = new Panel
-            {
-                Dock = DockStyle.Fill,
-                BackColor = McduPalette.LcdBackground,
-                Margin = new Padding(1)
-            };
-
-            var layout = new TableLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                ColumnCount = 1,
-                RowCount = 6,
-                BackColor = McduPalette.LcdBackground,
-                Padding = new Padding(3, 8, 3, 2)
-            };
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 14)); // título
-            for (int i = 0; i < 4; i++)
-                layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 13));
-            layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));  // espaciador
-
-            layout.Controls.Add(new Label
-            {
-                Text = title,
-                Font = new Font("Consolas", 8, FontStyle.Bold),
-                ForeColor = McduPalette.LcdCyan,
-                Dock = DockStyle.Fill,
-                TextAlign = ContentAlignment.MiddleLeft,
-                Margin = Padding.Empty
-            }, 0, 0);
-
-            label1 = MakeSysLabel("");
-            label2 = MakeSysLabel("");
-            label3 = MakeSysLabel("");
-            label4 = MakeSysLabel("");
-
-            layout.Controls.Add(label1, 0, 1);
-            layout.Controls.Add(label2, 0, 2);
-            layout.Controls.Add(label3, 0, 3);
-            layout.Controls.Add(label4, 0, 4);
-
-            panel.Controls.Add(layout);
-            return panel;
-        }
         private void InitializeFmaPanel()
         {
             pnlFma = new McduDisplayPanel
             {
                 Dock = DockStyle.Fill,
-                Padding = new Padding(12, 26, 12, 12)
+                Padding = new Padding(6, 4, 6, 4)
             };
 
-            // Outer: 2 cols (izquierda líneas SimBrief / derecha columna de estado)
-            var outer = new TableLayoutPanel
+            // **La tarjeta se pinta a mano** (v1.1.5): OFP / FLIGHT STATUS, ver
+            // `Controls/FlightStatusPanel`. Sustituye a las etiquetas de la tarjeta anterior.
+            _flightStatus = new Controls.FlightStatusPanel
             {
-                Dock = DockStyle.Fill,
-                ColumnCount = 2,
-                RowCount = 1,
-                BackColor = McduPalette.LcdBackground,
-                Margin = Padding.Empty
+                Dock = DockStyle.Fill
             };
-            outer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 70));
-            outer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 30));
-            outer.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-
-            // [col 0] Tres líneas SimBrief apiladas
-            var planLines = new TableLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                ColumnCount = 1,
-                RowCount = 3,
-                BackColor = McduPalette.LcdBackground,
-                Margin = Padding.Empty
-            };
-            planLines.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            for (int i = 0; i < 3; i++)
-                planLines.RowStyles.Add(new RowStyle(SizeType.Percent, 33.33f));
-
-            var monoFont = new Font("Consolas", 12.25f, FontStyle.Regular, GraphicsUnit.Point);
-            // Dentro del cristal la tinta grabada es invisible, así que estos dos colores son los del LCD: la
-            // línea 1 en blanco (antes `rgb(190,210,230)`, la más clara de las dos) y la 2 en el gris de
-            // lectura (antes `rgb(160,185,205)`). Con `Ink` sobre `LcdBackground` no se leía ninguna.
-            var planFore1 = McduPalette.LcdWhite;
-            var planFore2 = McduPalette.LcdDim;
-
-            _lblFmaPlanLine1 = new Label
-            {
-                Dock = DockStyle.Fill,
-                Font = monoFont,
-                ForeColor = planFore1,
-                BackColor = McduPalette.LcdBackground,
-                Margin = Padding.Empty,
-                TextAlign = ContentAlignment.MiddleLeft,
-                Text = ""
-            };
-            _lblFmaPlanLine2 = new Label
-            {
-                Dock = DockStyle.Fill,
-                Font = monoFont,
-                ForeColor = planFore2,
-                BackColor = McduPalette.LcdBackground,
-                Margin = Padding.Empty,
-                TextAlign = ContentAlignment.MiddleLeft,
-                Text = ""
-            };
-            _lblFmaPlanLine3 = new Label
-            {
-                Dock = DockStyle.Fill,
-                Font = monoFont,
-                ForeColor = planFore2,
-                BackColor = McduPalette.LcdBackground,
-                Margin = Padding.Empty,
-                TextAlign = ContentAlignment.MiddleLeft,
-                Text = ""
-            };
-
-            planLines.Controls.Add(_lblFmaPlanLine1, 0, 0);
-            planLines.Controls.Add(_lblFmaPlanLine2, 0, 1);
-            planLines.Controls.Add(_lblFmaPlanLine3, 0, 2);
-
-            // [col 1] PHASE / AIR / Countdown apilados verticalmente
-            var rightCol = new TableLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                ColumnCount = 1,
-                RowCount = 3,
-                BackColor = McduPalette.LcdBackground,
-                Margin = Padding.Empty
-            };
-            rightCol.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            for (int i = 0; i < 3; i++)
-                rightCol.RowStyles.Add(new RowStyle(SizeType.Percent, 33.33f));
-
-            lblPhase = CreateFmaLabel("PHASE", "STANDBY");
-            lblAir   = CreateFmaLabel("",   "GROUND");
-
-            _lblDepartureCdw = new Label
-            {
-                Dock = DockStyle.Fill,
-                Font = new Font("Consolas", 20f, FontStyle.Bold, GraphicsUnit.Point),
-                ForeColor = McduPalette.LcdGreen,
-                BackColor = McduPalette.LcdBackground,
-                Margin = Padding.Empty,
-                TextAlign = ContentAlignment.MiddleCenter,
-                Visible = false,
-                Text = ""
-            };
-
-            rightCol.Controls.Add(lblPhase,         0, 0);
-            rightCol.Controls.Add(lblAir,           0, 1);
-            rightCol.Controls.Add(_lblDepartureCdw, 0, 2);
-
-            outer.Controls.Add(planLines, 0, 0);
-            outer.Controls.Add(rightCol,  1, 0);
-
-            pnlFma.Controls.Add(outer);
+            pnlFma.Controls.Add(_flightStatus);
             mainLayout.Controls.Add(pnlFma, 0, 1);
-        }
-
-
-
-        private Label CreateFmaLabel(string title, string value)
-        {
-            return new Label
-            {
-                Dock = DockStyle.Fill,
-                TextAlign = ContentAlignment.MiddleCenter,
-                Font = Theme.LargeFont,
-                ForeColor = Theme.MainText,
-                BackColor = McduPalette.LcdBackground,
-                Margin = Padding.Empty,
-                Text = $"{title} {value}"
-            };
         }
 
         private void InitializeStatusSection()
@@ -1725,7 +1274,7 @@ namespace vmsOpenAcars.UI.Forms
 
             foreach (McduKeyButton key in _barKeys)
             {
-                key.SetBounds(x, 6, width, MainButtonBar.ButtonHeight);
+                key.SetBounds(x, 5, width, MainButtonBar.ButtonHeight);
                 x += width + MainButtonBar.Spacing;
             }
         }
@@ -1753,207 +1302,160 @@ namespace vmsOpenAcars.UI.Forms
                 var fm = _viewModel.FlightManager;
                 var plan = fm.ActivePlan;
 
-                // ===== CABECERA - Verificar que los controles existan =====
-                if (_lblFlightNo != null)
-                    _lblFlightNo.Text = (plan != null) ? $"FLT: {plan.Airline}{plan.FlightNumber}" : "FLT: ----";
-
-                if (_lblDepArr != null)
-                    _lblDepArr.Text = (plan != null) ? $"{plan.Origin} → {plan.Destination}" : "--- → ---";
-
-                if (_lblAircraft != null)
-                    _lblAircraft.Text = (plan != null) ? (plan.AircraftIcao ?? "----") : (fm.HasSimulatorData ? "CONNECTED" : "DISCONNECTED");
-
-                if (_lblCruiseVal != null)
-                    _lblCruiseVal.Text = (plan != null) ? $"CRZ: FL{plan.CruiseAltitude / 100}" : "CRZ: ----";
-
-                // ===== FASE =====
-                if (lblPhase != null)
+                // ===== TARJETA SUPERIOR: OFP / FLIGHT STATUS (v1.1.5) =====
+                if (_flightStatus != null)
                 {
+                    var st = new Controls.FlightStatusSnapshot
+                    {
+                        Flight = FlightStatusCard.FlightLabel(plan),
+                        IdentityTail = FlightStatusCard.IdentityTail(plan),
+                        OriginDest = FlightStatusCard.OriginDest(plan),
+                        Procedures = FlightStatusCard.Procedures(plan),
+                        OfpLine = FlightStatusCard.OfpLine(plan)
+                    };
+
+                    // Fase: sin PIREP manda el estado del simulador, como hacía la etiqueta de fase.
                     if (!string.IsNullOrEmpty(fm.ActivePirepId))
                     {
-                        string phaseIcon = GetPhaseIcon(fm.CurrentPhase);
-                        lblPhase.Text = $"{phaseIcon} {fm.CurrentPhase}";
-                        lblPhase.ForeColor = GetPhaseColor(fm.CurrentPhase);
+                        st.PhaseText = fm.CurrentPhase.ToString().ToUpperInvariant();
+                        st.PhaseColor = GetPhaseColor(fm.CurrentPhase);
+                    }
+                    else if (fm.HasSimulatorData)
+                    {
+                        st.PhaseText = "SIM READY";
+                        st.PhaseColor = McduPalette.LcdGreen;
                     }
                     else
                     {
-                        if (fm.HasSimulatorData)
+                        st.PhaseText = "NO SIM";
+                        st.PhaseColor = McduPalette.LcdRed;
+                    }
+
+                    // Estado aire/tierra en vivo desde la bandera de suelo.
+                    if (!fm.HasSimulatorData)
+                    {
+                        st.StateText = "---";
+                        st.StateColor = McduPalette.LcdDim;
+                    }
+                    else if (fm.IsOnGround)
+                    {
+                        st.StateText = "GROUND";
+                        st.StateColor = McduPalette.LcdAmber;
+                    }
+                    else
+                    {
+                        st.StateText = "AIRBORNE";
+                        st.StateColor = McduPalette.LcdGreenSoft;
+                    }
+
+                    // Fila 3: la cuenta atrás de salida de la 1.1.4 en prevuelo; si no, viento/OAT/ISA.
+                    long cdwTarget = plan != null && plan.ScheduledOutTime > 0
+                        ? plan.ScheduledOutTime
+                        : (plan != null ? plan.ScheduledOffTime : 0);
+                    bool showCdw = plan != null &&
+                                   cdwTarget > 0 &&
+                                   (fm.CurrentPhase == FlightPhase.Idle ||
+                                    fm.CurrentPhase == FlightPhase.Boarding);
+                    if (showCdw)
+                    {
+                        long secondsRemaining = cdwTarget - DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+                        var sev = FlightStatusCard.CountdownSeverityFor(secondsRemaining);
+                        st.ShowCountdown = true;
+                        st.CountdownText = FlightStatusCard.FormatCountdown(secondsRemaining);
+                        st.CountdownColor = sev == FlightStatusCard.CountdownSeverity.Warning ? McduPalette.LcdRed
+                                          : sev == FlightStatusCard.CountdownSeverity.Caution ? McduPalette.LcdAmber
+                                          : McduPalette.LcdGreen;
+                    }
+                    else
+                    {
+                        var rawW = fm.LastRawData;
+                        if (rawW != null && fm.HasSimulatorData)
                         {
-                            lblPhase.Text = "🟢 SIM READY";
-                            lblPhase.ForeColor = McduPalette.LcdGreen;
-                        }
-                        else
-                        {
-                            lblPhase.Text = "🔴 NO SIM";
-                            lblPhase.ForeColor = McduPalette.LcdRed;
+                            st.WindText = ((int)Math.Round(rawW.WindDirDeg)).ToString("000") + "/" +
+                                          ((int)Math.Round(rawW.WindSpeedKt)).ToString("00");
+                            st.OatText = ((int)Math.Round(rawW.OatCelsius)) + "\u00b0C";
+                            st.IsaText = FlightStatusCard.FormatIsaDev(
+                                FlightStatusCard.IsaDeviation(rawW.OatCelsius, fm.CurrentAltitude));
                         }
                     }
+
+                    _flightStatus.Update(st);
                 }
 
-                // ===== PROGRESO =====
-                if (!string.IsNullOrEmpty(fm.ActivePirepId) && plan != null)
+                // ===== PANEL DE INSTRUMENTOS (FlightInfoPanel v1.1.5) =====
+                if (_flightInfo != null)
                 {
-                    double totalDistanceNm = plan.Distance > 0
-                        ? plan.Distance
-                        : (fm.ActivePlan?.Distance ?? 0);
-                    double flownDistanceNm = fm.TotalDistanceKm * 0.539957;
-                    double remainingNm = Math.Max(0, totalDistanceNm - flownDistanceNm);
+                    var snap = new Controls.FlightInfoSnapshot();
 
-                    if (_lblProgress != null) _lblProgress.Text = $"DIST: {flownDistanceNm:F0}/{totalDistanceNm:F0} NM";
-                    if (_lblRestante != null) _lblRestante.Text = $"REST: {remainingNm:F0} NM / ETA: {GetEtaString(fm, remainingNm)}";
-                    if (_lblTiempoAire != null) _lblTiempoAire.Text = $"⏱️ T/A: {fm.CurrentTimerDisplay}";
-                }
-                else
-                {
-                    if (_lblProgress != null) _lblProgress.Text = "DIST: --/-- NM";
-                    if (_lblRestante != null) _lblRestante.Text = "REST: -- NM / ETA: --:--";
-                    if (_lblTiempoAire != null) _lblTiempoAire.Text = "⏱️ T/A: 00:00:00";
-                }
+                    snap.Ias = fm.CurrentIndicatedAirspeed;
+                    snap.Gs = fm.CurrentGroundSpeed;
+                    snap.Vs = fm.CurrentVerticalSpeed;
+                    snap.AltFt = fm.CurrentAltitude;
+                    snap.AglFt = fm.IsOnGround ? 0 : Math.Max(0, fm.CurrentAGL);
+                    snap.Qnh = (fm.AircraftQnhMb > 800 && fm.AircraftQnhMb < 1100) ? fm.AircraftQnhMb : (double?)null;
+                    snap.Mach = GetMachString(fm);
+                    snap.Crz = (plan != null && plan.CruiseAltitude > 0) ? $"FL{plan.CruiseAltitude / 100}" : "----";
+                    snap.ApOn = fm.AutopilotEngaged;
+                    snap.ApText = fm.AutopilotEngaged ? $"{fm.ApNavMode}/{fm.ApVertMode}" : "OFF";
 
-                // ===== AERODINÁMICA =====
-                if (_lblIas != null) _lblIas.Text = $"IAS: {fm.CurrentIndicatedAirspeed} kt";
-                if (_lblGs != null) _lblGs.Text = $"GS: {fm.CurrentGroundSpeed} kt / MACH: {GetMachString(fm)}";
+                    // Combustible en la unidad del plan; los umbrales son 1000 kg / 500 kg pasados a
+                    // la misma unidad, que es la regla que ya tenía el panel.
+                    string fuelUnit = plan?.Units ?? "kg";
+                    double fuelConv = string.Equals(fuelUnit, "lbs", StringComparison.OrdinalIgnoreCase) ? 2.20462 : 1.0;
+                    snap.FuelInit = fm.InitialFuel * fuelConv;
+                    snap.FuelNow = fm.CurrentFuel * fuelConv;
+                    snap.FuelUsed = Math.Max(0, snap.FuelInit - snap.FuelNow);
+                    snap.FuelUnit = fuelUnit;
+                    snap.FuelAmber = 1000 * fuelConv;
+                    snap.FuelRed = 500 * fuelConv;
 
-                string vsSign = fm.CurrentVerticalSpeed >= 0 ? "+" : "";
-                if (_lblVs != null)
-                {
-                    _lblVs.Text = $"VS: {vsSign}{fm.CurrentVerticalSpeed} fpm";
-                    if (fm.CurrentVerticalSpeed > 500)
-                        _lblVs.ForeColor = McduPalette.LcdGreen;
-                    else if (fm.CurrentVerticalSpeed < -500)
-                        _lblVs.ForeColor = McduPalette.LcdAmber;
-                    else
-                        _lblVs.ForeColor = McduPalette.LcdGreenSoft;
-                }
-
-                // === FUEL ===
-                string fuelUnit = fm.ActivePlan?.Units ?? "kg";
-                // CurrentFuel e InitialFuel ya están en kg internamente
-                double convFactor = fuelUnit.Equals("lbs", StringComparison.OrdinalIgnoreCase)
-                    ? 2.20462 : 1.0;
-
-                double fuelIni = fm.InitialFuel * convFactor;
-                double fuelAct = fm.CurrentFuel * convFactor;
-                double fuelUsed = Math.Max(0, fuelIni - fuelAct);
-
-                if (_lblFuelInit != null)
-                    _lblFuelInit.Text = $"INI: {fuelIni:F0} {fuelUnit}";
-
-                if (_lblFuelCurrent != null)
-                {
-                    _lblFuelCurrent.Text = $"ACT: {fuelAct:F0} {fuelUnit}";
-                    // umbrales en kg internamente
-                    _lblFuelCurrent.ForeColor = fm.CurrentFuel < 500 ? McduPalette.LcdRed
-                        : fm.CurrentFuel < 1000 ? McduPalette.LcdAmber
-                        : McduPalette.LcdGreenSoft;
-                }
-
-                if (_lblFuelUsed != null)
-                    _lblFuelUsed.Text = $"USO: {fuelUsed:F0}";
-
-                // ===== ALTITUD =====
-                if (_lblAltitudeVal != null)
-                    _lblAltitudeVal.Text = $"ALT: {fm.CurrentAltitude:F0} ft";
-
-                if (_lblAglVal != null)
-                {
-                    if (fm.IsOnGround)
-                        _lblAglVal.Text = "AGL: 0 ft";
-                    else
-                        _lblAglVal.Text = $"AGL: {Math.Max(0, fm.CurrentAGL):F0} ft";
-                }
-
-                if (_lblQnhVal != null)
-                {
-                    double qnh = fm.AircraftQnhMb;
-                    if (qnh > 800 && qnh < 1100)   // rango válido de QNH
+                    if (!string.IsNullOrEmpty(fm.ActivePirepId) && plan != null)
                     {
-                        double qnhInHg = qnh / 33.8639;
-                        _lblQnhVal.Text = $"QNH: {qnh:F0} hPa ({qnhInHg:F2} inHg)";
-                        _lblQnhVal.ForeColor = Color.LightCyan;
+                        double totalDistanceNm = plan.Distance > 0 ? plan.Distance : (fm.ActivePlan?.Distance ?? 0);
+                        double flownDistanceNm = fm.TotalDistanceKm * 0.539957;
+                        double remainingNm = Math.Max(0, totalDistanceNm - flownDistanceNm);
+                        snap.HasProgress = true;
+                        snap.DistTotalNm = totalDistanceNm;
+                        snap.DistFlownNm = flownDistanceNm;
+                        snap.DistRemainingNm = remainingNm;
+                        snap.Eta = GetEtaString(fm, remainingNm);
                     }
-                    else
-                    {
-                        _lblQnhVal.Text = "QNH: --- hPa";
-                        _lblQnhVal.ForeColor = McduPalette.LcdDim;
-                    }
-                }
+                    snap.TimerDisplay = fm.CurrentTimerDisplay;
+                    snap.Origin = plan?.Origin ?? "----";
+                    snap.Destination = plan?.Destination ?? "----";
 
-                // ===== SISTEMAS =====
-                if (_lblGear != null)
-                {
-                    _lblGear.Text = fm.IsGearDown ? "GEAR: DOWN" : "GEAR: UP";
-                    _lblGear.ForeColor = fm.IsGearDown ? McduPalette.LcdGreen : McduPalette.LcdAmber;
-                }
-                if (_lblFlaps != null)
-                {
-                    _lblFlaps.Text = $"FLAPS: {fm.FlapsLabel}";
-                    _lblFlaps.ForeColor = (fm.FlapsLabel != "UP" && fm.FlapsLabel != "0") ? McduPalette.LcdAmber : McduPalette.LcdGreenSoft;
-                }
-                if (_lblSpoilers != null)
-                {
-                    _lblSpoilers.Text = fm.AreSpoilersDeployed ? "SPOIL: DEP" : "SPOIL: RET";
-                    _lblSpoilers.ForeColor = fm.AreSpoilersDeployed ? McduPalette.LcdAmber : McduPalette.LcdGreenSoft;
-                }
-                if (_lblAutobrake != null) _lblAutobrake.Text = $"A/BRK: {fm.AutobrakeSetting}";
+                    snap.GearDown = fm.IsGearDown;
+                    snap.Spoilers = fm.AreSpoilersDeployed;
+                    snap.Autobrake = fm.AutobrakeSetting;
+                    snap.FlapsPercent = fm.CurrentFlapsPosition;
+                    snap.FlapsLabel = fm.FlapsLabel;
+                    snap.FlapsFamily = plan?.AircraftIcao ?? string.Empty;
 
-                // Autopilot
-                if (_lblAutopilot != null)
-                {
-                    if (fm.AutopilotEngaged)
-                    {
-                        _lblAutopilot.Text = $"A/P: {fm.ApNavMode}/{fm.ApVertMode}";
-                        _lblAutopilot.ForeColor = McduPalette.LcdCyan;
-                    }
-                    else
-                    {
-                        _lblAutopilot.Text = "A/P: OFF";
-                        _lblAutopilot.ForeColor = McduPalette.LcdDim;
-                    }
-                }
+                    snap.Nav = fm.IsNavLightOn;
+                    snap.Beacon = fm.IsBeaconLightOn;
+                    snap.Landing = fm.IsLandingLightOn;
+                    snap.Taxi = fm.IsTaxiLightOn;
+                    snap.Strobe = fm.IsStrobeLightOn;
 
-                // Aproximación estabilizada
-                if (_lblStabilized != null)
-                {
-                    bool inApp = fm.CurrentPhase == FlightPhase.Approach ||
-                                 fm.CurrentPhase == FlightPhase.Landing;
-                    if (!inApp)
+                    var raw = fm.LastRawData;
+                    if (raw != null)
                     {
-                        _lblStabilized.Text = "";
-                    }
-                    else
-                    {
-                        _lblStabilized.Text = fm.IsApproachStabilized ? "✅ STABLE" : "⚠️ UNSTABLE";
-                        _lblStabilized.ForeColor = fm.IsApproachStabilized ? McduPalette.LcdGreen : McduPalette.LcdRed;
-                    }
-                }
+                        snap.EngineKind = raw.EngineCategory == Services.FsuipcService.AircraftCategory.Piston ? "piston"
+                                        : raw.EngineCategory == Services.FsuipcService.AircraftCategory.Turboprop ? "turboprop"
+                                        : "jet";
+                        snap.HasEngines = true;
+                        snap.N1L = raw.N1_1; snap.N1R = raw.N1_2;
+                        snap.N2L = raw.N2_1; snap.N2R = raw.N2_2;
+                        snap.RevL = raw.Rev1Pct; snap.RevR = raw.Rev2Pct;
+                        snap.TrqL = raw.TorquePct_1; snap.TrqR = raw.TorquePct_2;
+                        snap.RpmL = raw.Rpm_1; snap.RpmR = raw.Rpm_2;
 
+                        var life = fm.GetEngineLifecycleSnapshot();
+                        snap.Eng1Running = life.Eng1Running; snap.Eng2Running = life.Eng2Running;
+                        snap.Eng1Stable = life.Eng1Stabilized; snap.Eng2Stable = life.Eng2Stabilized;
+                    }
 
-                // ===== LUCES =====
-                if (_lblNavLight != null)
-                {
-                    _lblNavLight.Text = fm.IsNavLightOn ? "🟡 NAV: ON" : "🟡 NAV: OFF";
-                    _lblNavLight.ForeColor = fm.IsNavLightOn ? McduPalette.LcdCyan : McduPalette.LcdDim;
-                }
-                if (_lblBeaconLight != null)
-                {
-                    _lblBeaconLight.Text = fm.IsBeaconLightOn ? "🔴 BCN: ON" : "🔴 BCN: OFF";
-                    _lblBeaconLight.ForeColor = fm.IsBeaconLightOn ? McduPalette.LcdRed : McduPalette.LcdDim;
-                }
-                if (_lblLandingLight != null)
-                {
-                    _lblLandingLight.Text = fm.IsLandingLightOn ? "⚪ LAND: ON" : "⚪ LAND: OFF";
-                    _lblLandingLight.ForeColor = fm.IsLandingLightOn ? McduPalette.LcdWhite : McduPalette.LcdDim;
-                }
-                if (_lblTaxiLight != null)
-                {
-                    _lblTaxiLight.Text = fm.IsTaxiLightOn ? "🔵 TAXI: ON" : "🔵 TAXI: OFF";
-                    _lblTaxiLight.ForeColor = fm.IsTaxiLightOn ? McduPalette.LcdCyan : McduPalette.LcdDim;
-                }
-                if (_lblStrobeLight != null)
-                {
-                    _lblStrobeLight.Text = fm.IsStrobeLightOn ? "🟢 STROBE: ON" : "🟢 STROBE: OFF";
-                    _lblStrobeLight.ForeColor = fm.IsStrobeLightOn ? McduPalette.LcdGreen : McduPalette.LcdDim;
+                    _flightInfo.Update(snap);
                 }
 
                 // ===== RADIO (COM1 / NAV1) =====
@@ -1994,141 +1496,11 @@ namespace vmsOpenAcars.UI.Forms
                     }
                 }
 
-                // ===== FMA PLAN LINES =====
-                if (_lblFmaPlanLine1 != null && plan != _lastRenderedPlan)
-                {
-                    _lastRenderedPlan = plan;
-                    if (plan != null)
-                    {
-                        string originIata = string.IsNullOrEmpty(plan.OriginIata) ? "---" : plan.OriginIata;
-                        string destIata   = string.IsNullOrEmpty(plan.DestinationIata) ? "---" : plan.DestinationIata;
-                        string planDate   = plan.ScheduledOffTime > 0
-                            ? DateTimeOffset.FromUnixTimeSeconds(plan.ScheduledOffTime).UtcDateTime.ToString("ddMMMyyyy").ToUpper()
-                            : DateTimeOffset.UtcNow.ToString("ddMMMyyyy").ToUpper();
-
-                        _lblFmaPlanLine1.Text =
-                            $"{plan.Airline}{plan.FlightNumber}  {plan.Origin}/{originIata}  {plan.Destination}/{destIata}" +
-                            $"  CI {plan.CostIndex}  {planDate}  {plan.Registration} {plan.AircraftIcao}";
-
-                        string isaStr  = plan.AvgIsaDev >= 0
-                            ? $"P{plan.AvgIsaDev:D3}"
-                            : $"M{Math.Abs(plan.AvgIsaDev):D3}";
-                        string windStr = $"{plan.AvgWindDir:D3}/{plan.AvgWindSpd:D3}";
-
-                        string flStr = plan.CruiseAltitude > 0
-                            ? $"FL{plan.CruiseAltitude / 100}"
-                            : "FL---";
-
-                        string tripStr = plan.TripFuel > 0 ? $"  TRIP {plan.TripFuel:F0}" : "";
-                        _lblFmaPlanLine2.Text =
-                            $"PAX {plan.PaxCount}  FUEL {plan.BlockFuel:F0}{tripStr}  CARGO {plan.CargoWeight:F0}  {flStr}" +
-                            $"   AVG WIND {windStr}  AVG ISA {isaStr}";
-
-                        _lblFmaPlanLine3.Text = !string.IsNullOrEmpty(plan.Route)
-                            ? $"RTE  {plan.Route}"
-                            : "";
-                    }
-                    else
-                    {
-                        _lblFmaPlanLine1.Text = "";
-                        _lblFmaPlanLine2.Text = "";
-                        _lblFmaPlanLine3.Text = "";
-                    }
-                }
-
-                // ===== DEPARTURE COUNTDOWN =====
-                if (_lblDepartureCdw != null)
-                {
-                    long cdwTarget = plan != null && plan.ScheduledOutTime > 0
-                        ? plan.ScheduledOutTime
-                        : (plan != null ? plan.ScheduledOffTime : 0);
-                    bool showCdw = plan != null &&
-                                   cdwTarget > 0 &&
-                                   (fm.CurrentPhase == FlightPhase.Idle ||
-                                    fm.CurrentPhase == FlightPhase.Boarding);
-                    if (showCdw)
-                    {
-                        long secondsRemaining = cdwTarget -
-                                                DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-                        Color cdwColor;
-                        if (secondsRemaining > 600 || secondsRemaining < -600)
-                            cdwColor = McduPalette.LcdRed;
-                        else if (secondsRemaining > 300 || secondsRemaining < -300)
-                            cdwColor = McduPalette.LcdAmber;
-                        else
-                            cdwColor = McduPalette.LcdGreen;
-
-                        string cdwText;
-                        if (secondsRemaining >= 0)
-                        {
-                            cdwText = secondsRemaining >= 3600
-                                ? $"{secondsRemaining / 3600}:{(secondsRemaining % 3600) / 60:D2}"
-                                : $"{secondsRemaining / 60:D2}:{secondsRemaining % 60:D2}";
-                        }
-                        else
-                        {
-                            long delay = -secondsRemaining;
-                            cdwText = $"+{delay / 60:D2}:{delay % 60:D2}";
-                        }
-                        _lblDepartureCdw.Text      = cdwText;
-                        _lblDepartureCdw.ForeColor  = cdwColor;
-                        _lblDepartureCdw.Visible = true;
-                    }
-                    else
-                    {
-                        _lblDepartureCdw.Visible = false;
-                    }
-                }
-
-                // ===== MOTORES =====
-                if (_engineMonitorPanel != null && fm.LastRawData != null)
-                {
-                    _engineMonitorPanel.UpdateEngines(fm.LastRawData);
-                    _engineMonitorPanel.UpdateLifecycle(fm.GetEngineLifecycleSnapshot());
-                }
-                else if (fm.LastRawData != null && _lblEng1Val != null)
-                {
-                    var d = fm.LastRawData;
-                    switch (d.EngineCategory)
-                    {
-                        case Services.FsuipcService.AircraftCategory.Piston:
-                            _lblEng1Val.Text = $"ENG1: {d.Rpm_1:F0} RPM";
-                            _lblEng2Val.Text = $"ENG2: {d.Rpm_2:F0} RPM";
-                            break;
-                        case Services.FsuipcService.AircraftCategory.Turboprop:
-                            _lblEng1Val.Text = $"ENG1: {d.TorquePct_1:F0}% TRQ";
-                            _lblEng2Val.Text = $"ENG2: {d.TorquePct_2:F0}% TRQ";
-                            break;
-                        default:
-                            _lblEng1Val.Text = $"ENG1: {d.N1_1:F0}% N1";
-                            _lblEng2Val.Text = $"ENG2: {d.N1_2:F0}% N1";
-                            break;
-                    }
-                }
             }
             catch { }
         }
 
         // Métodos auxiliares
-        private string GetPhaseIcon(FlightPhase phase)
-        {
-            switch (phase)
-            {
-                case FlightPhase.Boarding: return "🚪";
-                case FlightPhase.Pushback: return "🔄";
-                case FlightPhase.TaxiOut: return "🛻";
-                case FlightPhase.TakeoffRoll: return "🏁";
-                case FlightPhase.Takeoff: return "🛫";
-                case FlightPhase.Climb: return "⬆️";
-                case FlightPhase.Enroute: return "✈️";
-                case FlightPhase.Descent: return "⬇️";
-                case FlightPhase.Approach: return "🛬";
-                case FlightPhase.AfterLanding: return "🛬";
-                case FlightPhase.TaxiIn: return "🛻";
-                case FlightPhase.OnBlock: return "🅿️";
-                default: return "●●●";
-            }
-        }
 
         private Color GetPhaseColor(FlightPhase phase)
         {
@@ -2819,6 +2191,24 @@ private void UpdateMetarPanel(MetarData[] metars)
                     return true;
             }
             return false;
+        }
+
+        /// <summary>
+        /// La pantalla a la que pertenece una ventana: la de **mayor solape** con su área de trabajo. Con
+        /// dos monitores, el que comparte un borde es el que hay que usar para recortar el alto
+        /// (`WindowFit.Fit`), no el primero de la lista.
+        /// </summary>
+        private static Screen ScreenFor(Rectangle windowRect)
+        {
+            Screen best = Screen.PrimaryScreen;
+            int bestArea = -1;
+            foreach (Screen screen in Screen.AllScreens)
+            {
+                Rectangle overlap = Rectangle.Intersect(screen.WorkingArea, windowRect);
+                int area = overlap.Width * overlap.Height;
+                if (area > bestArea) { bestArea = area; best = screen; }
+            }
+            return best;
         }
 
         private int GetSavedScreenIndex()

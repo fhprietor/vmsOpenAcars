@@ -82,7 +82,7 @@ namespace vmsOpenAcars.Helpers
         /// </summary>
         internal const float ButtonFontSize = 10f;
 
-        internal const int ButtonHeight = 34;
+        internal const int ButtonHeight = 30;
         internal const int Spacing      = 4;
         internal const int StartX       = 6;
 

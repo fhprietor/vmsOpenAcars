@@ -341,6 +341,60 @@ namespace vmsOpenAcars.Helpers
         /// que el 777 para el rótulo de vuelo, pero aquí no se les supone un marcado que no está
         /// escrito en ninguna parte del proyecto.
         /// </summary>
+        /// <summary>
+        /// **Las etiquetas cortas de los detentes de una familia**, en el mismo orden que el marcado del
+        /// avión: A320 `0 / 1+F / 2 / 3 / FULL`; 737 `UP / 1 / 2 / 5 / 10 / 15 / 25 / 30 / 40`; 747 y 777
+        /// `UP / 1 / 5 / 10 / 20 / 25 / 30`. `null` si la familia no tiene una tabla defendible.
+        ///
+        /// La escala del panel se dibuja con **esta** lista, no con una copia: es la misma regla que dejó
+        /// el rótulo de G-Force y el Landing Rate en una sola tabla (`GForceBands`, `LandingRateBands`).
+        /// </summary>
+        /// <summary>Etiqueta corta de un detente: quita el `CONF `/`FLAPS ` que lleva la tabla.</summary>
+        internal static string ShortLabel(string label)
+        {
+            if (string.IsNullOrEmpty(label)) return label;
+            if (label.StartsWith("CONF ", StringComparison.Ordinal)) return label.Substring(5);
+            if (label.StartsWith("FLAPS ", StringComparison.Ordinal)) return label.Substring(6);
+            return label;
+        }
+
+        /// <summary>
+        /// **Las etiquetas cortas de los detentes de una familia**, en el mismo orden que el marcado del
+        /// avión: A320 `0 / 1+F / 2 / 3 / FULL`; 737 `UP / 1 / 2 / 5 / 10 / 15 / 25 / 30 / 40`; 747 y 777
+        /// `UP / 1 / 5 / 10 / 20 / 25 / 30`. `null` si la familia no tiene una tabla defendible.
+        ///
+        /// La escala del panel se dibuja con **esta** lista, no con una copia: es la misma regla que dejó
+        /// el rótulo de G-Force y el Landing Rate en una sola tabla (`GForceBands`, `LandingRateBands`).
+        /// </summary>
+        internal static string[] DetentLabels(string aircraftFamily)
+        {
+            FlapBand[] bands = BandsFor(aircraftFamily);
+            if (bands == null) return null;
+
+            var labels = new string[bands.Length];
+            for (int i = 0; i < bands.Length; i++)
+                labels[i] = ShortLabel(bands[i].Label);
+            return labels;
+        }
+
+
+        /// El final de cada banda de detentes en la escala 0..1, para colocar las marcas de la escala.
+        /// La última banda termina en `RawFull + 1`, que pasado a fracción se recorta a **1**.
+        /// </summary>
+        internal static double[] DetentEnds(string aircraftFamily)
+        {
+            FlapBand[] bands = BandsFor(aircraftFamily);
+            if (bands == null) return null;
+
+            var ends = new double[bands.Length];
+            for (int i = 0; i < bands.Length; i++)
+            {
+                double f = bands[i].UpperRaw / RawFull;
+                ends[i] = f > 1.0 ? 1.0 : f;
+            }
+            return ends;
+        }
+
         private static FlapBand[] BandsFor(string aircraftFamily)
         {
             string f = (aircraftFamily ?? "").Trim().ToUpperInvariant();

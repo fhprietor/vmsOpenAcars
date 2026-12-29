@@ -2,6 +2,59 @@
 
 ---
 
+## [1.1.5] — 29/12/2026
+
+**Las dos tarjetas de la ventana se pintan a mano y enseñan lo que el piloto necesita en vuelo.**
+El panel Flight Information eran 30 etiquetas de texto en dos bandas (40 %/60 %) y la tarjeta superior
+tres líneas de volcado del OFP con una columna de estado que compartía sitio con el cartel del
+simulador. La 1.1.5 las sustituye por dos controles propios (`Controls/FlightInfoPanel` y
+`Controls/FlightStatusPanel`) dibujados en `OnPaint`, opacos y con doble búfer —la piel no admite
+`BackColor = Transparent` sobre superficie pintada— y devuelve altura útil a los mensajes.
+
+- **Panel Flight Information (`Controls/FlightInfoPanel`, 220 px)**: cinco bloques en dos bandas —
+  **ENGINES** (dos arcos de 270° con aguja y valor digital: N1 en jet, par % en turbohélice, RPM en
+  pistón; N2 y reversa debajo), **FLIGHT** (cintas de IAS y ALT, escala de VS y GS/MACH/AGL/QNH/CRZ/A-P),
+  **FUEL** (barra de nivel con marcas de 1000 kg ámbar y 500 kg rojo, FOB/USO/INI), **PROGRESS**
+  (barra de ruta con SKBO→SKRG, DIST/REST/ETA/T/A) y **STATUS** (tren con 3 cuadrados, **escala de
+  flaps según la familia del avión**, SPOIL/A-BRK y 5 luces como LEDs). El A/P sale **una sola vez**
+  (en FLIGHT), no duplicado bajo los flaps.
+  - **La escala de flaps sale de la familia del avión** (`FlapSetting.DetentLabels`/`DetentEnds`, del
+    mismo `BandsFor` que ya usaba el cliente): A320 `0/1+F/2/3/FULL`, 737 `UP/1/2/5/10/15/25/30/40`,
+    747 `UP/1/5/10/20/25/30`, 777 `UP/1/5/15/20/25/30`. El valor va en la línea de FLAPS (`FLAPS 3`) y
+    la aguja sin texto encima: antes, con flaps a 0, «0 %» caía encima de «FLAPS» (solape visto en la
+    captura de prueba).
+  - La geometría (arco de 270°: 0 % a 225°, 50 % en 360°, 100 % en 495°) vive en
+    `Helpers/InstrumentGeometry`, puro y con test.
+  - Se retiraron las 26 etiquetas y los 252 renglones de helpers de tarjetas que quedaban muertos.
+- **Tarjeta superior `OFP / FLIGHT STATUS` (`Controls/FlightStatusPanel`, fila 118 → 100 px)**:
+  - Izquierda: identidad `VHR9247 · A20N · HK-5002 · CI 20`; ruta `SKBO 09 → SKRG 27   SID ARSK2B
+    STAR MQU3A   ALTN SKAR`; OFP `BLOCK 6800 kg   TRIP 5100 kg   ZFW 61.0 t   Vref 138 kt
+    AVG WIND 270/045`. Las pistas, SID/STAR, alterno, ZFW y Vref existían en el plan y no se veían
+    en la ventana (solo se usaban para el mapa o el PIREP).
+  - Derecha: `PHASE` (sin PIREP, SIM READY / NO SIM como antes), `STATE` (GROUND / AIRBORNE leído de
+    `IsOnGround`), y fila 3: `WIND 210/12  OAT 12°C  ISA +3` en vuelo o la **cuenta atrás de salida
+    de la 1.1.4** (`ETD 05:20`) en `Idle`/`Boarding`, con los mismos umbrales de color (±5 y ±10 min).
+  - La desviación ISA se calcula con la atmósfera estándar del propio proyecto (15 °C y 0,001981 °C/ft,
+    tropopausa 36089 ft; constantes de `GetMachString`). Formato de líneas, unidades kg/lb, ZFW en
+    toneladas y cuenta atrás en `Helpers/FlightStatusCard` (puro, con test).
+  - Los 10 campos viejos (`lblPhase`, `lblAir`, `_lblFmaPlanLine1..3`, `_lblDepartureCdw`,
+    `_lastRenderedPlan` y los muertos `_lblFlightNo`/`_lblDepArr`/`_lblAircraft`) se retiraron.
+    `UIService.UpdatePhase`/`UpdateAirStatus` siguen cableados a `OnPhaseChanged`/`OnAirStatusChanged`
+    y ahora piden refresco de la tarjeta. **Errata de la propuesta**: el «GROUND» no estaba fijo —
+    lo movía `UIService` por fase—; el control nuevo lee `IsOnGround` directamente.
+- **Ventana más alta para el piloto en pantallas de 768 px** (`Helpers/WindowFit`): la ventana pedía
+  768 px de alto en un escritorio de 1366×768 cuya área de trabajo es 728 px (barra de tareas de
+  ~40 px) y la barra de estado quedaba **oculta bajo la tarea**. `WindowFit.Fit` recorta el tamaño al
+  área de trabajo (nunca por debajo del mínimo) y recoloca; `ScreenFor` elige la pantalla con más
+  solape para las bounds restauradas.
+- **Cabecera y barra de botones más compactas**: cabecera 60 → 46 px (logo 40 → 32, título 16 → 12 pt,
+  subtítulo 12 → 9 pt, teclas 40 → 32, padding 10 → 6) y barra 50 → 42 px (`ButtonHeight` 34 → 30).
+  Fijas: 46 + 100 + 220 + 42 + 26 = **434 px**; los 18 px que devuelve la tarjeta superior y los 14+8
+  de cabecera/barra van a `INCOMING MSG`, que pasa de 276 a **294 px** en la ventana de 1024×728.
+- **Tests**: 29 nuevos — `InstrumentGeometryTests` (6), `FlapDetentScaleTests` (5), `WindowFitTests` (7)
+  y `FlightStatusCardTests` (11): 1492 → **1521** (1520 + 1 omitida). Build y suite en verde; el panel
+  de vuelo y la tarjeta se verificaron con arneses de render temporales (imágenes fuera del repo).
+
 ## [1.1.4] — 28/12/2026
 
 **Avisos de la aerolínea (`company_notams`) desde el servidor (VHOLAR, respuesta 34 del

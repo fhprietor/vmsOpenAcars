@@ -176,80 +176,22 @@ namespace vmsOpenAcars.Services
                 _form.lblPos.Text = positionText;
         }
 
+        /// <summary>
+        /// Refresca la tarjeta superior: la fase y el estado aire/tierra los pinta `FlightStatusPanel`
+        /// desde la foto que arma `UpdateFlightInfoPanel`.
+        /// </summary>
         public void UpdatePhase(FlightPhase phase)
         {
-            if (_form.lblPhase.InvokeRequired)
-            {
-                _form.lblPhase.Invoke(new Action(() => SetPhaseText(phase)));
-            }
+            if (_form == null || _form.IsDisposed) return;
+            if (_form.InvokeRequired)
+                _form.Invoke(new Action(() => _form.UpdateFlightInfoPanel()));
             else
-            {
-                SetPhaseText(phase);
-            }
-        }
-
-        private void SetPhaseText(FlightPhase phase)
-        {
-            _form.lblPhase.Text = "PHASE " + phase.ToString().ToUpper();
-            _form.lblPhase.ForeColor = GetPhaseColor(phase);
-        }
-
-        private Color GetPhaseColor(FlightPhase phase)
-        {
-            switch (phase)
-            {
-                case FlightPhase.Idle: return Color.Gray;
-                case FlightPhase.Boarding:
-                case FlightPhase.Pushback:
-                case FlightPhase.TaxiOut:
-                case FlightPhase.TaxiIn:
-                    return Theme.Taxi;
-                case FlightPhase.Takeoff:
-                    return Theme.Takeoff;
-                case FlightPhase.Climb:
-                case FlightPhase.Enroute:
-                    return Theme.Enroute;
-                case FlightPhase.Descent:
-                case FlightPhase.Approach:
-                    return Theme.Approach;
-                case FlightPhase.Completed:
-                    return Theme.Arrived;
-                default:
-                    return Theme.MainText;
-            }
+                _form.UpdateFlightInfoPanel();
         }
 
         public void UpdateAirStatus(FlightPhase phase)
         {
-            if (_form.lblAir.InvokeRequired)
-            {
-                _form.lblAir.Invoke(new Action(() => SetAirStatus(phase)));
-            }
-            else
-            {
-                SetAirStatus(phase);
-            }
-        }
-
-        private void SetAirStatus(FlightPhase phase)
-        {
-            if (phase == FlightPhase.Idle)
-            {
-                _form.lblAir.Text = "---";
-                _form.lblAir.ForeColor = Color.Gray;
-                return;
-            }
-
-            if (phase.IsAirborne())
-            {
-                _form.lblAir.Text = "AIRBORNE";
-                _form.lblAir.ForeColor = Theme.Enroute;
-            }
-            else
-            {
-                _form.lblAir.Text = "GROUND";
-                _form.lblAir.ForeColor = Theme.Taxi;
-            }
+            UpdatePhase(phase);
         }
 
         public void UpdateValidationUI(ValidationStatus status)
