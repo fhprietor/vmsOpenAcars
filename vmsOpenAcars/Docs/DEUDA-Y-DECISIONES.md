@@ -135,9 +135,8 @@ alineación casual con un aeródromo de la derrota, con dos casos reales (SKTL e
   - **Rotar las claves** de phpVMS y NavData: siguen en el **historial de git** de commits
     anteriores. `App.config` ya no se trackea, así que no puede volver a pasar, pero el
     historial viejo las tiene y solo el mantenedor puede rotarlas.
-  - **`vmsOpenAcars.txt`** (540 KB en la raíz, sí trackeado): un volcado generado de todo el
-    código fuente, desactualizado y con el usuario de SimBrief dentro. Candidato a eliminar;
-    falta la decisión.
+  - **`vmsOpenAcars.txt`**: eliminado del repo el 29/12/2026 (540 KB de volcado generado,
+    desactualizado y con el usuario de SimBrief dentro).
   - **El vuelo SKCG→KBOS del 22-23/09/2026 no tiene PIREP en la API** (se comprobaron los 20;
     ninguno con KBOS) aunque su log muestra la puntuación y el aterrizaje registrado. O el
     `/file` falló esa vez, o el PIREP se borró: ese vuelo no estaría acreditado.

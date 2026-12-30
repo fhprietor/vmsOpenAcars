@@ -2,6 +2,29 @@
 
 ---
 
+## Limpieza (sin versión) — 29/12/2026
+
+**Fuera los residuos que no eran código ni reglas.** El repo trackeaba `vmsOpenAcars.txt` (540 KB
+de volcado generado del código, desactualizado y con el usuario de SimBrief dentro) y
+`vmsOpenAcars/.claude/settings.local.json` (allowlist de permisos de la etapa Claude Code, con
+rutas de la máquina del mantenedor). Los dos se eliminan del árbol; `.gitignore` ignora desde ahora
+`.claude/settings.local.json` y `.dsh-write-probe.tmp` (sonda del harness `dsh`), que se separan
+de `acl-recovery/` y `dsh-acl-reports/` (ya ignorados).
+
+- **`packages/` pasa de 41 a 33 carpetas** (unos 116 MB liberados) al borrar las que ningún
+  `.csproj` referencia ni figura en `packages.config`: `EntityFramework.6.4.4` (34 MB),
+  `System.Data.SqlClient.4.8.3` (36 MB), `Stub.System.Data.SQLite.Core.NetFramework.1.0.115.5`
+  (32 MB), `Newtonsoft.Json.13.0.1` (11 MB), `System.Data.SQLite.EF6`/`Linq` 1.0.115.5 (1,3 MB
+  cada uno) y `System.Data.SQLite`/`Core` 1.0.115.5. Las 33 restantes son las 31 entradas de
+  `packages.config` más `System.Data.SQLite.Core.1.0.119.0` (56 KB homónimo del paquete de la
+  config; se conserva). `packages/` no viaja en git: el cambio es de la máquina.
+- Build Debug y Release y suite completa tras la limpieza: **1528 tests, 1527 pass, 0 fail,
+  1 skipped** (sin cambios). Sin cambio de versión ni de binario publicado.
+- `CLAUDE.md`, `Docs/SETUP-ENTORNO.md` y `Docs/DEUDA-Y-DECISIONES.md` dejan de listar
+  `vmsOpenAcars.txt` como pendiente.
+
+---
+
 ## [1.1.6] — 29/12/2026
 
 **El AGL del panel Flight Information avisa de las landing lights con las cifras del OSD y del

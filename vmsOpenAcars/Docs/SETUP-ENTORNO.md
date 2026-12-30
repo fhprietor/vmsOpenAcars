@@ -27,7 +27,6 @@ Checklist para pasar el desarrollo a un equipo nuevo (por ejemplo el portátil),
 | `bin/`, `obj/`, `.vs/`, `TestResults/` | **No** | Se regeneran |
 | `landing_log.sqlite`, `NavData_cache.sqlite` | **No** | Se regeneran junto al `.exe`. Copiarlos solo si interesa conservar el log de aterrizajes local |
 | `%TEMP%\vmsacars\briefing\` (audios de cabina) | **No** | Se descargan otra vez al iniciar un vuelo |
-| `vmsOpenAcars.txt` | **Sí** (trackeado) | Volcado de código desactualizado; su destino está pendiente de decisión del mantenedor |
 
 **El historial de git incluye las claves de phpVMS y NavData de versiones anteriores.**
 `App.config` ya no se trackea, pero las que se comitearon antes siguen ahí: rotarlas es una

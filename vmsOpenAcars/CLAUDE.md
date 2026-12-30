@@ -750,8 +750,6 @@ decisión pendiente**, casi siempre del mantenedor.
   umbral.
 - **Rotar las claves** de phpVMS y NavData: siguen en el **historial de git**; solo el mantenedor
   puede rotarlas.
-- **`vmsOpenAcars.txt`** (540 KB en la raíz, sí trackeado): volcado generado, desactualizado y con
-  el usuario de SimBrief dentro. Candidato a eliminar.
 - **El vuelo SKCG→KBOS del 22-23/09/2026 no tiene PIREP en la API**: o el `/file` falló, o se borró.
 - **Encender el grafo por `node_id`**: medido y desbloqueado por NavData; gana en precisión.
 - **La base de rutas de rodaje de NavData**: falta su fecha y sus `crossings`; el cliente ya observa.

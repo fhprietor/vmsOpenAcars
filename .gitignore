@@ -279,3 +279,7 @@ Docs/*.png
 # Copia .md que genera la herramienta al exportar la presentacion a PDF
 vmsOpenACars/Docs/vmsOpenACars *.md
 Docs/vmsOpenACars *.md
+
+# Residuos de harness de agentes: configuracion local de Claude Code y sondas de dsh
+.claude/settings.local.json
+.dsh-write-probe.tmp
