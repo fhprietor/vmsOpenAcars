@@ -117,7 +117,7 @@ sesión o de máquina**. Lo que no está en un archivo, no existe.
 - `Docs/README.md` es el índice: un `.md` nuevo se lista ahí o queda huérfano.
 - **`Docs/MEMORY.md` y `Docs/project_vmsOpenAcars.md` no son fuente de verdad** (se quedan atrás: `MEMORY.md` dijo v0.9.2 con el cliente en
   v0.9.9). La verdad es `CLAUDE.md` + `Docs/CHANGELOG.md`.
-- Para montar el proyecto en otro equipo está `Docs/SETUP-ENTORNO.md` (toolchain y `dsh`).
+- Para montar el proyecto en otro equipo está `Docs/SETUP-ENTORNO.md` (toolchain, agentes, CI y puesta en marcha).
 
 **Git**
 - **No commitear por iniciativa propia**: el mantenedor pide el commit.

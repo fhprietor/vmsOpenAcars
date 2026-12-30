@@ -2,6 +2,24 @@
 
 ---
 
+## Documentación (sin versión) — 29/12/2026
+
+**`Docs/SETUP-ENTORNO.md` reescrito para retomar el desarrollo en otro PC con el estado real
+(v1.1.6).** La versión anterior hablaba de v0.9.37 y de 688 tests. Ahora recoge: qué viaja por git
+y qué no (`App.config` y `Updater/App.config`, **MSB3249** si faltan; 31 paquetes de
+`packages/`), toolchain localizado con `vswhere` (VS2017 puede estar en `D:`), comandos exactos de
+build Debug/Release y suite (1528/1527/1 con vstest de VS2017, 1484/1483/1 en el runner de CI),
+los tres agentes con sus archivos (Codex → `AGENTS.md` raíz, Claude Code y `dsh` →
+`vmsOpenACars/CLAUDE.md`), techo de 65.218 bytes, `App.config` con sus claves reales y el
+`Updater/App.config` mínimo, CI de GitHub Actions, receta de captura de un panel por reflexión +
+`DrawToBitmap`, flujo de commit/push (`git add -A`), publicación (`PUBLICA-RELEASE.md`) y qué
+hacer al volver al equipo viejo. Se actualizan el índice `Docs/README.md` y el puntero de
+`CLAUDE.md`.
+
+- Sin cambio de código ni de versión.
+
+---
+
 ## CI (sin versión) — 29/12/2026
 
 **Integración continua en GitHub Actions** (`.github/workflows/ci.yml`): en cada push a `master`,

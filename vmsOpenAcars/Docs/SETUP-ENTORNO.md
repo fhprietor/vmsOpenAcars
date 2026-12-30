@@ -1,14 +1,8 @@
-# Preparar otro equipo para desarrollar vmsOpenAcars
+# Preparar otro equipo para desarrollar vmsOpenACars
 
-Checklist para pasar el desarrollo a un equipo nuevo (por ejemplo el portátil), con
-**DeepSeek Harness (`dsh`)** en lugar de Claude Code. Verificado sobre el equipo actual
-(`master` en **v0.9.12**, Node v24.21.0, `dsh` 0.1.5-rc.3).
-
-> **Recorrido entero en el portátil el 11/10/2026 (`master` en v0.9.37, VS2017 Professional,
-> `dsh` en el navegador).** Los tres tropiezos que aparecieron y que ya están incorporados abajo:
-> el shell del agente no ejecutaba **nada** (era un permiso que faltaba en la raíz del workspace, ver
-> `2026-10-08-DSH-SHELL-BLOQUEADO-WINDOWS.md` §6), faltaba `App.config` y faltaban los dos paquetes
-> de MSTest en `packages\`. Con eso resuelto: **Debug y Release compilan y la suite da 688/688**.
+Checklist para retomar el desarrollo en un equipo nuevo (portátil, otro PC) sin perder nada de lo
+que no está en el repositorio. **Actualizado el 29/12/2026 con `master` en v1.1.6, suite en verde
+(1528 tests: 1527 pasan, 1 se omite sola) y CI de GitHub Actions en verde.**
 
 > **Lo que no está en el repositorio, no viaja.** El repo es la única memoria que sobrevive al
 > cambio de máquina: el historial de conversación del agente se queda en el equipo viejo, y las
@@ -20,16 +14,18 @@ Checklist para pasar el desarrollo a un equipo nuevo (por ejemplo el portátil),
 
 | Cosa | ¿Viaja? | Qué hacer |
 |---|---|---|
-| Código, solución, tests, `Docs/`, `CLAUDE.md`, `Languages/*.json` | **Sí** | Nada, viene en el `clone` |
-| `vmsOpenAcars/App.config` | **No** (`.gitignore`) | **Copiarlo a mano** desde el equipo viejo. Lleva `vms_api_url`, `vms_api_key`, `navdata_api_url`, `navdata_api_key`, `simbrief_user`, `landing_log_path`. Sin él la app arranca sin credenciales |
-| `Updater/App.config` | **No** (`.gitignore`) | Copiarlo también si se va a tocar el Updater |
-| `packages/` (NuGet) | **No** (`.gitignore`) | Restaurar: `nuget restore vmsOpenAcars.sln` o dejar que VS2017 lo haga al primer build |
+| Código, solución, tests, `Docs/`, `vmsOpenAcars/CLAUDE.md`, `AGENTS.md`, `CLAUDE.md` (raíz), `Languages/*.json`, `.github/workflows/ci.yml` | **Sí** | Nada, viene en el `clone` |
+| `vmsOpenAcars/App.config` | **No** (`.gitignore`) | **Copiarlo a mano** desde el equipo viejo (lleva `vms_api_url`, `vms_api_key`, `navdata_api_url`, `navdata_api_domain`, `carto_api_key`, `simbrief_user`, `landing_log_path` y los ajustes de OSD/RAAS/cabina) **o** crearlo copiando `App.Release.config` y rellenando esos valores. Sin él **MSBuild falla con MSB3249** (no es un fallo del proyecto: el fichero no existe) y la app arranca sin credenciales |
+| `Updater/App.config` | **No** (`.gitignore`) | Copiarlo o crearlo: solo lleva `supportedRuntime` (contenido en §4). Sin él el build también falla con MSB3249 en el proyecto `Updater` |
+| `packages/` (NuGet) | **No** (`.gitignore`) | Restaurar: `nuget restore vmsOpenAcars.sln`. Se necesitan **31 paquetes**; sin ellos no compila |
 | `bin/`, `obj/`, `.vs/`, `TestResults/` | **No** | Se regeneran |
 | `landing_log.sqlite`, `NavData_cache.sqlite` | **No** | Se regeneran junto al `.exe`. Copiarlos solo si interesa conservar el log de aterrizajes local |
 | `%TEMP%\vmsacars\briefing\` (audios de cabina) | **No** | Se descargan otra vez al iniciar un vuelo |
+| Residuos de agentes (`acl-recovery/`, `dsh-acl-reports/`, `.claude/settings.local.json`, `.dsh-write-probe.tmp`) | **No** (ignorados) | No hacen falta |
 
 **El historial de git incluye las claves de phpVMS y NavData de versiones anteriores.**
-`App.config` ya no se trackea, pero las que se comitearon antes siguen ahí: rotarlas es una
+`App.config` ya no se trackea (`vmsOpenAcars.txt` y `.claude/settings.local.json` se eliminaron el
+29/12/2026), pero las claves que se comitearon antes siguen en el historial: rotarlas es una
 decisión pendiente del mantenedor (ver `CLAUDE.md` → Próximas áreas).
 
 ---
@@ -38,112 +34,181 @@ decisión pendiente del mantenedor (ver `CLAUDE.md` → Próximas áreas).
 
 | Necesita | Detalle |
 |---|---|
-| **.NET Framework 4.8** | Developer Pack (y 4.8.1, que es lo que declara `App.Release.config` en `supportedRuntime`) |
-| **Visual Studio 2017** (15.x) | El proyecto es C# 7.3 / net48. Con el IDE se compila y depura; las rutas documentadas abajo son las de VS2017 |
-| **MSBuild 15.0** | `…\Microsoft Visual Studio\2017\Professional\MSBuild\15.0\Bin\MSBuild.exe`. La guía dice compilar desde el IDE; la verificación automatizada usa este `MSBuild.exe` (mismo toolchain, sin interfaz). **Hay que pasarle también `/p:Platform="Any CPU"`**: sin la plataforma, MSBuild no coge la de la solución y falla con `MSB4126 … la configuración "Debug|MCD" no es válida` (comprobado en el portátil el 11/10/2026) |
-| **`vstest.console.exe`** | `…\Common7\IDE\CommonExtensions\Microsoft\TestWindow\vstest.console.exe`. Es el runner de la suite |
-| **NuGet** | Los paquetes se referencian desde `..\packages\…` (`packages.config`): **sin restaurar, no compila**. Ojo: **`nuget.exe` no está en el `PATH`** ni dentro de VS2017; si falta, se baja de `https://dist.nuget.org/win-x86-commandline/v5.11.6/nuget.exe` y se ejecuta desde donde se guarde. Y una carpeta `packages\` copiada a mano puede estar **incompleta**: el proyecto de tests necesita `MSTest.TestAdapter` y `MSTest.TestFramework` **1.3.2**, que son los dos que no usa nadie más — si faltan, el error es `This project references NuGet package(s) that are missing on this computer` |
+| **.NET Framework 4.8** | Developer Pack. El proyecto es C# 7.3 / `net48` |
+| **Visual Studio 2017** (15.9, Professional) | El IDE sirve para compilar y depurar; la verificación automatizada usa su MSBuild y su vstest. **Puede estar en cualquier disco** (en el equipo de diciembre está en `D:\Program Files (x86)\Microsoft Visual Studio\2017\Professional`): localizarlo con `vswhere` (abajo), no asumir `C:` |
+| **MSBuild 15.0** | `…\MSBuild\15.0\Bin\MSBuild.exe`. **Pasarle siempre `/p:Platform="Any CPU"`**: sin la plataforma MSBuild no coge la de la solución y falla con `MSB4126 … "Debug|MCD" no es válida` |
+| **`vstest.console.exe`** | `…\Common7\IDE\CommonExtensions\Microsoft\TestWindow\vstest.console.exe`. Es el runner de la suite (rechaza `/nologo`) |
+| **NuGet** | `nuget.exe` no está en el `PATH` ni dentro de VS2017: bajar `https://dist.nuget.org/win-x86-commandline/v5.11.6/nuget.exe` y ejecutarlo desde donde se guarde. Los paquetes se referencian desde `..\packages\…` (`packages.config`) |
+| **GitHub CLI (`gh`)** | Solo para publicar (tag/release/ver runs). `gh auth login` una vez; `git push` usa la credencial HTTPS del credential manager o la que deje `gh` |
+| **Node.js 20+** (opcional) | Para `dsh` (`npx`) y para instalar agentes; no hace falta para compilar |
 | **Simulador + FSUIPC/XUIPC** | Solo para **volar**; compilar y correr los tests no lo necesita |
 
-Dependencias principales que trae el restore: `FSUIPCClientDLL 3.3.16`, `NAudio 2.3.0`,
-`Newtonsoft.Json`, `GMap.NET 2.1.7` (+ `GMap.NET.WinForms`, `GMap.NET.Core`),
-`System.Data.SQLite 1.0.119` (con su `SQLite.Interop.dll` x86/x64), `MSTest.TestAdapter`/
-`TestFramework 1.3.2`, `PdfiumViewer`.
+Localizar MSBuild y vstest sin adivinar rutas (PowerShell):
+
+```powershell
+$vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+$vs = & $vswhere -latest -products * -requires Microsoft.Component.MSBuild -property installationPath | Select-Object -First 1
+$msb    = Join-Path $vs "MSBuild\15.0\Bin\MSBuild.exe"
+$vstest = Join-Path $vs "Common7\IDE\CommonExtensions\Microsoft\TestWindow\vstest.console.exe"
+$vs    # p. ej. D:\Program Files (x86)\Microsoft Visual Studio\2017\Professional
+```
+
+Si VS2017 no está en el equipo nuevo, el CI demuestra que VS2022 (MSBuild 17 + el
+`vstest.console` nuevo) también compila y pasa la suite; pero el flujo documentado y probado aquí
+es VS2017.
+
+Dependencias principales del restore: `FSUIPCClientDLL 3.3.16`, `NAudio 2.3.0` (+ Asio, Midi,
+Wasapi, WinForms, Core, WinMM), `Newtonsoft.Json 13.0.4` (+ `Bson 1.0.2`), `GMap.NET 2.1.7`
+(Core + WinForms), `System.Data.SQLite` 1.0.119 vía `Stub.System.Data.SQLite.Core.NetFramework`
+(aporta `SQLite.Interop.dll` x86/x64), `MSTest.TestAdapter`/`TestFramework 1.3.2`,
+`PdfiumViewer 2.13` (+ nativas x86/x86_64), `QRCoder 1.4.3`, `protobuf-net 3.2.45`,
+`Microsoft.AspNet.WebApi.Client 6.0.0`.
 
 ---
 
-## 3. DeepSeek Harness (`dsh`)
+## 3. Agentes: Codex, Claude Code y DeepSeek Harness (`dsh`)
 
-El equipo viejo lo ejecuta tal cual, a través de `npx`, sin instalación global:
+La **única fuente de reglas** es `vmsOpenACars/CLAUDE.md`. En la raíz del repo hay dos punteros
+que solo nombran ese archivo (no dupliques reglas en ellos):
 
-```bash
-# desde la carpeta del repo (esa carpeta es el workspace por defecto)
-npx @deepseek-ai/dsh@0.1.5-rc.3 web     # alias de --profile web; abre la GUI en http://127.0.0.1:3080
-```
+| Agente | Qué lee | Nota |
+|---|---|---|
+| Claude Code | `CLAUDE.md` (este de `vmsOpenACars/`; el de la raíz lo importa con `@vmsOpenACars/CLAUDE.md`) | Cualquier versión reciente; abrir la carpeta del repo |
+| DeepSeek Harness (`dsh`) | `CLAUDE.md` | `npx @deepseek-ai/dsh@0.1.5-rc.3 web` (GUI en `http://127.0.0.1:3080`), desde una **consola de Administrador** (ver abajo) |
+| Codex (OpenAI) | `AGENTS.md` (raíz) → apunta a `vmsOpenACars/CLAUDE.md` | Solo enlaza; las tres reglas que no admiten error están copiadas allí |
+
+Para `dsh`:
 
 | Pieza | Dónde | Nota |
 |---|---|---|
-| Node.js | v24.21.0 en el equipo viejo | Cualquier versión reciente de Node 20+ sirve; conviene usar la misma para no pelearse con el caché de `npx` |
+| Node.js | v24.x en el equipo viejo | Node 20+ sirve; conviene la misma versión para no pelearse con el caché de `npx` |
 | Paquete | `@deepseek-ai/dsh` **0.1.5-rc.3** | Binario `dsh` |
 | `DSH_HOME` | `%USERPROFILE%\.dsh` | Ahí viven `settings.yaml`, `.credentials.yaml`, `profiles/`, `sessions/`, `storages/` |
-| `.credentials.yaml` | `%USERPROFILE%\.dsh\` | **Es un secreto** (clave del proveedor del modelo). Copiarlo por un canal privado o volver a autenticarse; **nunca** al repositorio |
-| `settings.yaml` | `%USERPROFILE%\.dsh\` | Perfil, modelo y proveedor por defecto; el mismo archivo evita reconfigurar |
-| `sessions/` | `%USERPROFILE%\.dsh\` | Historial de conversaciones. **No viaja** y no hace falta: lo durable está en el repo |
+| `.credentials.yaml` | `%USERPROFILE%\.dsh\` | **Es un secreto** (clave del proveedor del modelo). Copiarlo por canal privado o volver a autenticarse; **nunca** al repositorio |
+| `settings.yaml` | `%USERPROFILE%\.dsh\` | Perfil, modelo y proveedor por defecto |
+| `sessions/` | `%USERPROFILE%\.dsh\` | Historial de conversaciones: **no viaja** y no hace falta |
 
-**La memoria del proyecto sí viaja**: `CLAUDE.md` en la raíz del repo se carga solo como
-instrucciones del workspace — es el mismo archivo que lee Claude Code, así que el contexto del
-proyecto (reglas de trabajo, arquitectura, decisiones pendientes) es idéntico en los dos agentes.
-Por eso las reglas viven ahí y no en el hilo de conversación.
+> **En Windows, `dsh` se lanza desde una consola de Administrador.** El sandbox necesita
+> `SeSecurityPrivilege` para la etiqueta de integridad de la carpeta temporal; sin elevar, ningún
+> comando del agente se ejecuta (`sandbox-local windows-acl temp grant materialization failed`). Si
+> el error nombra la raíz del workspace (`grantWrite(...)`) y no el temporal, el script
+> `diagnose-windows-sandbox-acl` lo dictamina `PRECONDITION` y lo repara sin elevar. Diagnóstico
+> completo en `2026-10-08-DSH-SHELL-BLOQUEADO-WINDOWS.md`.
 
-> **En Windows, `dsh` se lanza desde una consola de Administrador.** El sandbox necesita el
-> privilegio `SeSecurityPrivilege` para escribir la etiqueta de integridad de la carpeta temporal,
-> y un servidor sin elevar no lo tiene: el síntoma es que **ningún** comando del agente se ejecuta
-> (`sandbox-local windows-acl temp grant materialization failed`). El diagnóstico completo, con la
-> reproducción y la verificación, está en `2026-10-08-DSH-SHELL-BLOQUEADO-WINDOWS.md`.
+### 3.1. Trampas medidas (y el techo de `CLAUDE.md`)
 
-### 3.1. Trampas del `git` en esta máquina (medidas el 11/10/2026)
-
-**Un pathspec relativo exacto puede no casar aunque el nombre sea idéntico, en silencio.** Medido:
-`git add -- vmsOpenACars/CLAUDE.md` **no** hace nada (ni error), mientras que el comodín
-`'*CLAUDE.md*'` sí casa el mismo fichero y `git add -u` lo añade. Los bytes del nombre en disco y en
-el índice son **idénticos** (`76 6d 73 4f 70 65 6e 41 63 61 72 73 2f …`), así que no es un problema
-de mayúsculas ni de acentos. Consecuencias reales: un `git add` que parece correcto deja el commit
-**con menos ficheros de los que crees** (pasó: un commit de documentación salió con **1** de los 5),
-y `git checkout -- <ruta>` y `git show HEAD:<ruta>` fallan con «did not match any file(s) known to
-git» / «exists on disk, but not in 'HEAD'».
-
-**Qué hacer:** usar **`git add -u`** para los modificados (o comodines), y **comprobar siempre con
-`git diff --cached --stat` antes de comitear** que están todos. Para leer un fichero commiteado sin
-que PowerShell estropee los acentos, sacarlo **en binario**:
-
-```powershell
-cmd /c "git -C <repo> cat-file blob <hash-del-indice> > salida.md"   # git ls-files -s da el hash
-```
-
-**Y `CLAUDE.md` no tiene 64 KB de presupuesto, tiene ~65 218 bytes.** El 11/10/2026 el arnés truncó
-un fichero de 65 407 a 65 218 y **se comió la última línea de "Próximas áreas"** (el bullet de
-`landing_rate = 0`), que es justo lo que la regla del techo quiere evitar. Se detecta porque el
-aviso del arnés pasa de *omitted* a **truncated**; se arregla reconstruyendo el fichero desde el
-blob commiteado (`cat-file`, arriba) y aplicando **solo** el cambio pretendido, nunca editando el
-fichero dañado a mano.
-
+- **`CLAUDE.md` no tiene 64 KB de presupuesto, tiene ~65 218 bytes** (medidos sobre el fichero en
+  disco, CRLF). El harness **trunca en silencio por el final** —o sea «Próximas áreas»—. Pasó el
+  11/10/2026 (de 65 407 a 65 218, se comió la última línea). Antes de añadir hay que medir con
+  `wc -c vmsOpenACars/CLAUDE.md` (o `(Get-Item).Length`); lo largo va a `Docs/architecture.md`.
+- **Un pathspec relativo exacto puede no casar en silencio** (medido con `dsh` el 11/10/2026):
+  `git add -- vmsOpenACars/CLAUDE.md` no hace nada, mientras que `git add -A` / `git add -u` sí.
+  Usar siempre **`git add -A`** y comprobar con `git diff --cached --stat`.
+- **El conteo de tests depende de la plataforma**: el `vstest.console` de VS2017 da **1528 (1527
+  pasan, 1 omitido)**; el del runner de CI (VS18) da **1484 (1483 + 1)**. Misma suite, mismo
+  resultado verde.
+- **`vmsOpenACars` (namespace) contra `vmsOpenACars` (directorio)**: C# distingue mayúsculas; un
+  `using` mal escrito da `CS0234: no existe 'UI' en el namespace …` sin mencionar la mayúscula.
+- **CRLF en disco**: el working copy es CRLF y el blob de git LF. Si una medición es en bytes
+  (techo de CLAUDE.md), escribir los ficheros con `newline="\r\n"`.
 
 ---
 
 ## 4. Checklist en el equipo nuevo
 
 ```bash
-git clone https://github.com/fhprietor/vmsOpenAcars.git   # o git pull si ya está clonado
+git clone https://github.com/fhprietor/vmsOpenACars.git   # o git pull si ya está clonado
+cd vmsOpenACars
 ```
 
-1. **Copiar `vmsOpenAcars/App.config`** (y `Updater/App.config`) desde el equipo viejo. Sin el
-   principal, el build **no falla por código**: falla con `MSB3249 … El archivo de configuración de
-   la aplicación "App.config" no es válido`, que se lee como un problema del proyecto y no lo es.
-2. **Restaurar NuGet**: `nuget restore vmsOpenAcars.sln` (o dejar que VS2017 lo haga al abrir).
-3. **Build Debug y Release** y pasar la suite:
-   ```bash
-   msbuild vmsOpenAcars.sln /p:Configuration=Debug /p:Platform="Any CPU"
-   vstest.console.exe vmsOpenAcars.Tests\bin\Debug\vmsOpenAcars.Tests.dll
+1. **`App.config`**. Copiar `vmsOpenACars/App.config` del equipo viejo (canal privado: lleva
+   claves) o copiar `vmsOpenACars/App.Release.config` a `App.config` y rellenar
+   `vms_api_url`, `vms_api_key`, `navdata_api_key`, `simbrief_user`, `carto_api_key`. Crear
+   `Updater/App.config`:
+
+   ```xml
+   <?xml version="1.0" encoding="utf-8" ?>
+   <configuration>
+       <startup>
+           <supportedRuntime version="v4.0" sku=".NETFramework,Version=v4.8" />
+       </startup>
+   </configuration>
    ```
-   Esperado: **688/688** (medido el 12/10/2026 en este equipo: 687 pasan y **1 se omite sola**, `ExportaElCuerpoDelAnalisisDeUnVuelo`). En Release el proyecto de tests no se
-   compila (es a propósito).
-4. **Comprobar la versión**, que es el error que ya nos mordió una vez:
-   `(Get-Item bin\Release\vmsOpenAcars.exe).VersionInfo` → **`ProductVersion` = 0.9.37**. Si el
-   título de la ventana dice una versión anterior, falta subir `AssemblyInformationalVersion`
-   (ver `CLAUDE.md` → **Versionado**, los tres atributos van juntos).
-5. **Abrir la app y revisar Settings**: con `App.config` presente la app arranca con la URL y la
-   clave de phpVMS. **La sección *NavData API* ya no existe**: desde v0.9.27 no hay campos de URL ni
-   de clave de NavData —la clave llega **cifrada en el sobre de phpVMS** y vive solo en memoria—,
-   así que **no** es un fallo que no aparezcan. Lo que sí conviene mirar es `carto_api_key` en el
-   `.config`: vacía, el mapa sale con la marca de agua `API KEY REQUIRED`.
-6. **Lanzar el agente desde la raíz del repo** para que el workspace sea el proyecto:
-   `npx @deepseek-ai/dsh@0.1.5-rc.3 web`.
+
+2. **Restaurar NuGet**: `nuget restore vmsOpenAcars.sln -NonInteractive` (los paquetes entran en
+   `packages/`, ~31 carpetas).
+3. **Compilar y pasar la suite** (desde la raíz del repo; con el `msb`/`vstest` de §2):
+
+   ```bash
+   msbuild vmsOpenACars.sln /p:Configuration=Debug   /p:Platform="Any CPU" /nologo /v:minimal
+   msbuild vmsOpenACars.sln /p:Configuration=Release /p:Platform="Any CPU" /nologo /v:minimal
+   vstest.console.exe vmsOpenACars.Tests\bin\Debug\vmsOpenACars.Tests.dll
+   ```
+
+   Esperado: Debug y Release compilan (`Release` no compila el proyecto de tests: es a
+   propósito) y la suite da **Total tests: 1528 · Passed: 1527 · Failed: 0 · Skipped: 1**
+   (`ExportaElCuerpoDelAnalisisDeUnVuelo` se omite sola) en ~11 s. Sin red, la suite pasa igual;
+   lo que no se puede re-ejecutar sin red está listado en `Docs/architecture.md` → "Las suites de
+   tests y sus casos reales".
+4. **Comprobar la versión**:
+   `(Get-Item vmsOpenACars\bin\Release\vmsOpenACars.exe).VersionInfo` → **`ProductVersion` =
+   1.1.6**. Si la ventana muestra otra, falta subir `AssemblyInformationalVersion` (los tres
+   atributos van juntos; ver `CLAUDE.md` → Versionado).
+5. **Abrir la app y revisar Ajustes**: con `App.config` arranca con URL y clave de phpVMS. La
+   sección *NavData API* **no existe** (la clave llega cifrada en el sobre de phpVMS y vive en
+   memoria). Mirar que `carto_api_key` no esté vacía: sin ella el mapa sale con `API KEY REQUIRED`.
+6. **CI**: `.github/workflows/ci.yml` compila Debug y Release y pasa la suite en `windows-latest`
+   en cada push a `master` (o PR / manual). Crea los dos `App.config` en el runner (copia
+   `App.Release.config` y escribe el del Updater) porque están en `.gitignore`. Ver un run:
+   `gh run list --repo fhprietor/vmsOpenACars` / `gh run watch`.
+7. **Agentes**: abrir el repo con Claude Code o Codex, o lanzar `dsh` como Administrador (§3). El
+   agente carga `vmsOpenACars/CLAUDE.md` como instrucciones del workspace.
+8. **Publicar (solo si toca)**: `gh auth status` debe estar autenticado; la receta de release
+   está en `Docs/PUBLICA-RELEASE.md`.
+
+### Ver un panel sin simulador (captura)
+
+`FlightInfoPanel`/`FlightStatusPanel` son controles internos que se pueden pintar a un PNG desde
+PowerShell por reflexión, sin abrir la app (útil para revisar cambios de UI en otro equipo):
+
+```powershell
+# powershell.exe -NoProfile -STA -File render.ps1
+$asm = [Reflection.Assembly]::LoadFrom("D:\...\vmsOpenACars\bin\Debug\vmsOpenACars.exe")
+$t   = $asm.GetType("vmsOpenAcars.Controls.FlightInfoPanel")
+$s   = $asm.GetType("vmsOpenAcars.Controls.FlightInfoSnapshot")
+$panel = [Activator]::CreateInstance($t, $true); $panel.Size = New-Object System.Drawing.Size(820, 220)
+$snap  = [Activator]::CreateInstance($s, $true)
+$f = [Reflection.BindingFlags]"Instance,NonPublic"
+$s.GetField("AglFt", $f).SetValue($snap, 10000.0)
+$s.GetField("AglAlert", $f).SetValue($snap, [Enum]::Parse($asm.GetType("vmsOpenAcars.Helpers.LandingLightsAglAlertLevel"), "Caution"))
+$t.GetMethod("Update", $f).Invoke($panel, @($snap))
+$bmp = New-Object System.Drawing.Bitmap 820, 220
+$panel.DrawToBitmap($bmp, (New-Object System.Drawing.Rectangle 0, 0, 820, 220))
+$bmp.Save("panel.png")
+```
+
+(-STA es obligatorio para WinForms; rellenar los campos del snapshot que se quieran ver.)
 
 ---
 
-## 5. Cuando vuelvas al equipo viejo
+## 5. Flujo de trabajo diario
 
-- `git pull` y reconstruir: los `bin/` y `obj/` no viajan, y **`App.config` tampoco**, así que si
-  el equipo viejo se limpió hay que volver a ponerlo.
-- Si el otro equipo generó artefactos (`landing_log.sqlite`, `NavData_cache.sqlite`), no se
-  commitean: están ignorados a propósito.
+- Reglas: `vmsOpenACars/CLAUDE.md` (única fuente). Cambio de código → su test, `Docs/CHANGELOG.md`
+  (causa raíz + cifras) y `CLAUDE.md` en el mismo cambio; `Docs/README.md` si añades un `.md`.
+- Antes de dar algo por terminado: build Debug **y** Release, suite completa, y decirlo con las
+  cifras reales.
+- **No se commitea por iniciativa propia**: el mantenedor pide el commit. Cuando lo pide:
+  `git add -A`, mensaje `tipo(alcance): …` sin acentos, `git push origin master`. El commit de
+  release lleva versión en los tres atributos + tests + `CLAUDE.md` + CHANGELOG + notas + README.
+- Publicar una versión: `Docs/PUBLICA-RELEASE.md` (staging fuera del repo sin
+  `vmsOpenACars.exe.config`, zip con `ZipFile.CreateFromDirectory`, tag ligera, `gh release
+  create` sin `--draft`, verificar digest del asset).
+
+---
+
+## 6. Cuando vuelvas al equipo viejo
+
+- `git pull` y reconstruir: `bin/`, `obj/` y `packages/` no viajan; `App.config` y
+  `Updater/App.config` tampoco, así que si se limpió hay que volver a ponerlos.
+- Los artefactos locales (`landing_log.sqlite`, `NavData_cache.sqlite`) no se commitean: están
+  ignorados a propósito.
