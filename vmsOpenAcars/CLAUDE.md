@@ -8,7 +8,7 @@ Cliente ACARS de escritorio (Windows Forms, .NET 4.8, C# 7.3) que conecta simula
 **Marca visible:** FDA-ACARS; el nombre técnico (repo, solución, namespaces, exe/config, AppData, source_name, User-Agent y cifrado NavData) sigue siendo vmsOpenAcars.
 **IDE:** Visual Studio 2017 (compilar siempre desde el IDE, nunca desde CLI)
 
-## Agentes: Codex, Claude Code y DeepSeek Harness (dsh)
+## Agentes: Claude Code, Codex, DeepSeek Harness (dsh) y Hermes
 
 Este archivo es la **única fuente de reglas** y vale igual para los cuatro agentes. No se duplican
 reglas por agente: si cambia una, se cambia aquí.
@@ -702,7 +702,7 @@ El índice de archivos está en **`Docs/architecture.md`**.
 
 ## Tests
 
-`vmsOpenACars.Tests/` (proyecto hermano de `vmsOpenACars`, en la solución). **1521 tests** (1 se omite sola).
+`vmsOpenACars.Tests/` (proyecto hermano de `vmsOpenACars`, en la solución). **1528 tests** (1 se omite sola).
 **v1.0.23**: los flaps se rotulan por el detente del 777 (`1/5/15/20/25/30`) en el registro y el
 aterrizaje, y la banda 8 de `FlapsScale` separa el 25 del 30 (PIREP `37GLbJaaaar1OLZY`); detalle en
 `Docs/architecture.md`.
