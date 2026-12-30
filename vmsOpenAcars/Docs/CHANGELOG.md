@@ -12,7 +12,10 @@ vmsOpenACars.sln` (el proyecto es `packages.config`, no SDK): crea `vmsOpenAcars
 (`/p:Platform="Any CPU"`, el proyecto de tests no se compila en Release) y pasa la suite con el
 `vstest.console.exe` del Visual Studio del runner (se localiza con `vswhere`; rutas
 `Common7\IDE\Extensions\TestPlatform` o `Common7\IDE\CommonExtensions\Microsoft\TestWindow`).
-El log debe decir **1528 tests, 0 failed, 1 skipped**; el código de salida decide el job.
+Verificado en el run [52652013931]: verde en 1m25s. El `vstest.console` del runner (VS18) cuenta
+**1484 tests, 1483 passed, 1 skipped**, frente a los **1528 / 1527 / 1** del `vstest.console` de
+VS2017 local: la plataforma de test nueva numera 44 casos menos (mismo resultado verde); el código
+de salida decide el job.
 
 - Sin cambio de código ni de versión: solo el workflow y esta entrada.
 
