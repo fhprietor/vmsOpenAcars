@@ -15,7 +15,8 @@ vmsOpenACars.sln` (el proyecto es `packages.config`, no SDK): crea `vmsOpenAcars
 Verificado en el run [52652013931]: verde en 1m25s. El `vstest.console` del runner (VS18) cuenta
 **1484 tests, 1483 passed, 1 skipped**, frente a los **1528 / 1527 / 1** del `vstest.console` de
 VS2017 local: la plataforma de test nueva numera 44 casos menos (mismo resultado verde); el código
-de salida decide el job.
+de salida decide el job. Actions en sus versiones actuales (`checkout@v7`, `setup-msbuild@v3`,
+`setup-nuget@v4`, Node 24): sin los avisos de deprecación de Node 20.
 
 - Sin cambio de código ni de versión: solo el workflow y esta entrada.
 
