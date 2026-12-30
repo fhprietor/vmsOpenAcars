@@ -1436,6 +1436,13 @@ namespace vmsOpenAcars.UI.Forms
                     snap.Landing = fm.IsLandingLightOn;
                     snap.Taxi = fm.IsTaxiLightOn;
                     snap.Strobe = fm.IsStrobeLightOn;
+                    snap.OnGround = fm.IsOnGround;
+                    // Sin simulador no hay AGL creíble: se trata como en tierra para no pintar un aviso falso.
+                    snap.AglAlert = LandingLightsAglAlert.Evaluate(
+                        snap.AglFt, fm.IsLandingLightOn,
+                        fm.IsOnGround || !fm.HasSimulatorData,
+                        fm.CurrentPhase == FlightPhase.Descent,
+                        fm.CurrentPhase == FlightPhase.Enroute);
 
                     var raw = fm.LastRawData;
                     if (raw != null)

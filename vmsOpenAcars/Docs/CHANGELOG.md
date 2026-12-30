@@ -2,6 +2,53 @@
 
 ---
 
+## [1.1.6] — 29/12/2026
+
+**El AGL del panel Flight Information avisa de las landing lights con las cifras del OSD y del
+scoring, no con otras.** La primera versión de este cambio usaba 1.000/1.500 ft; la regla real del
+cliente está a 10.000 ft: el recordatorio del OSD salta en descenso a ≤ 10.500 ft AGL con las luces
+apagadas (`ApproachValidator`) y la penalización se cobra por debajo de 9.500 ft. La fila `AGL` del
+bloque FLIGHT se enciende así:
+
+- **Rojo** (penalización): AGL < 9.500 ft con `Landing` apagada, en cualquier fase —el scoring
+  cobra también en cualquier fase, `CheckViolations` no mira la fase.
+- **Ámbar** (recordatorio): en descenso (`Descent`) con AGL ≤ 10.500 ft y luces apagadas, el mismo
+  instante en que el OSD pide encenderlas. Al encenderlas vuelve al verde normal.
+- **Ámbar en crucero**: en `Enroute` por encima de 10.000 ft AGL con las luces todavía puestas,
+  mientras las apaga; apagadas se queda en normal. En ascenso no se pide apagarlas.
+- Texto `LcdBackground` sobre el resaltado (contraste 9,2:1 en ámbar y 6,6:1 en rojo).
+
+- **La regla es pura y con test**: `Helpers/LandingLightsAglAlert.Evaluate(aglFt, landingLightOn,
+  onGround, isDescent, isCruise)` (puro) devuelve `None`/`Caution`/`Warning`. Sus constantes
+  (`ReminderAglFt = 10.500`, `PenaltyAglFt = 9.500`, `CruiseAglFt = 10.000`) son las que usa ahora
+  `ApproachValidator`, para que el panel y el scoring no puedan separarse. En tierra, sin simulador
+  (`MainForm` pasa `onGround || !HasSimulatorData`), con AGL ≤ 0 o NaN → `None`.
+- `MainForm.UpdateFlightInfoPanel` rellena `snap.AglAlert` con la fase (`Descent`/`Enroute`); el
+  panel pinta el resaltado con `LcdAmber`/`LcdRed`.
+- 7 tests en `LandingLightsAglAlertTests`: las bandas, la vuelta al normal con luces encendidas, el
+  crucero, la degradación sin dato y 1 de pintado real del panel (`DrawToBitmap`: el píxel de la
+  fila AGL es fondo, ámbar o rojo según el nivel).
+
+---
+
+## Documentación (sin versión) — 29/12/2026
+
+**`CLAUDE.md` pasa a ser la guía de los tres agentes (Codex, Claude Code y DeepSeek Harness).**
+La sección nueva «Agentes» fija quién lee qué archivo —`CLAUDE.md` para Claude Code y `dsh`,
+`AGENTS.md` en la raíz para Codex, con un `CLAUDE.md` en la raíz que importa el de `vmsOpenACars/`—
+y que los punteros no son fuente de verdad. Las tres reglas que ningún agente se salta (no commitear
+sin que lo pidan, no commitear `App.config`, build Debug+Release y suite antes de terminar) se
+repiten en `AGENTS.md`, que es lo único que Codex ve al arrancar.
+
+- **Para hacer sitio se recortó la sección «Revisión de la ruta antes del despegue — v0.9.73»** a un
+  puntero a `Docs/architecture.md`: el archivo estaba exactamente en el techo de **65.218 bytes**
+  (queda en 63461 con la sección nueva, medido con `wc -c`), y pasarse trunca en silencio por el final,
+  que es «Próximas áreas». El contrato (`route_warning`, `route_navlog`, `route_ack`), las cifras y
+  los casos (SKR11, vuelo 863) siguen completos en `Docs/architecture.md`.
+- Sin cambios de código ni de versión.
+
+---
+
 ## [1.1.5] — 29/12/2026
 
 **Las dos tarjetas de la ventana se pintan a mano y enseñan lo que el piloto necesita en vuelo.**

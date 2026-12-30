@@ -544,6 +544,7 @@
     <Compile Include="Helpers\WindowFit.cs" />
     <Compile Include="Helpers\FlightStatusCard.cs" />
     <Compile Include="Helpers\InstrumentGeometry.cs" />
+    <Compile Include="Helpers\LandingLightsAglAlert.cs" />
     <Compile Include="Helpers\AcarsParamsPolicy.cs" />
     <Compile Include="Helpers\ScoringParameters.cs" />
     <Compile Include="Services\ApiKeyStore.cs" />

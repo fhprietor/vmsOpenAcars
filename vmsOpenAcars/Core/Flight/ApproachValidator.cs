@@ -481,7 +481,8 @@ namespace vmsOpenAcars.Core.Flight
             _wasOverspeed = isNowOverspeed;
 
             // ── Landing lights below 10 000 ft AGL ───────────────────────────────
-            bool lightsRequired  = ctx.AGL < 9_500;
+            // Las cifras viven en `LandingLightsAglAlert`: el mismo helper pinta el AGL del panel.
+            bool lightsRequired  = ctx.AGL < LandingLightsAglAlert.PenaltyAglFt;
             bool lightsViolating = lightsRequired && !ctx.LandingLightOn;
             if (lightsViolating && !_lightsViolationActive)
             {
@@ -494,12 +495,12 @@ namespace vmsOpenAcars.Core.Flight
                 _lightsViolationActive = false;
 
             // ── Reminder OSD at 10 500 ft AGL in Descent with lights off ─────────
-            if (ctx.Phase == FlightPhase.Descent && ctx.AGL <= 10_500 && !ctx.LandingLightOn && !_landingLightReminderSent)
+            if (ctx.Phase == FlightPhase.Descent && ctx.AGL <= LandingLightsAglAlert.ReminderAglFt && !ctx.LandingLightOn && !_landingLightReminderSent)
             {
                 _landingLightReminderSent = true;
                 OnOsdMessage?.Invoke("LANDING LT OFF", OsdSeverity.Warning);
             }
-            else if (ctx.AGL > 10_500)
+            else if (ctx.AGL > LandingLightsAglAlert.ReminderAglFt)
                 _landingLightReminderSent = false;
 
             // ── 10 000 ft callout (climb) ─────────────────────────────────────────

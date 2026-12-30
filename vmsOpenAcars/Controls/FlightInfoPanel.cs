@@ -46,6 +46,9 @@ namespace vmsOpenAcars.Controls
         internal string FlapsFamily = string.Empty;
 
         internal bool Nav, Beacon, Landing, Taxi, Strobe;
+        internal bool OnGround;
+        /// <summary>Nivel del aviso de AGL sin landing lights; lo decide `LandingLightsAglAlert` en MainForm.</summary>
+        internal LandingLightsAglAlertLevel AglAlert;
 
         // ── motores ──────────────────────────────────────────────────────────
         internal string EngineKind = "jet";
@@ -324,9 +327,27 @@ namespace vmsOpenAcars.Controls
             for (int i = 0; i < keys.Length; i++)
             {
                 float yy = ry + i * rowH;
-                Txt(g, keys[i], _fLabel, McduPalette.LcdCyan, tx, yy);
+                Color kc = McduPalette.LcdCyan;
                 Color vc = vals[i] == "---" || vals[i] == "----" ? McduPalette.LcdDim : McduPalette.LcdGreenSoft;
                 if (i == 5) vc = d.ApOn ? McduPalette.LcdCyan : McduPalette.LcdDim;
+
+                // AGL por debajo o cerca de los 1.000 ft con las landing lights apagadas: la fila se
+                // enciende entera (ámbar al acercarse, rojo abajo) y el texto pasa a oscuro para
+                // leerse sobre el fondo. La regla vive en `LandingLightsAglAlert`, con test.
+                if (i == 2 && d.AglAlert != LandingLightsAglAlertLevel.None)
+                {
+                    Color bg = d.AglAlert == LandingLightsAglAlertLevel.Warning
+                        ? McduPalette.LcdRed : McduPalette.LcdAmber;
+                    var hl = new Rectangle((int)tx - 3, (int)yy - 1,
+                        Math.Max(0, r.Right - (int)tx - 2), (int)Math.Ceiling(rowH) - 1);
+                    using (GraphicsPath p = RoundRect(hl, 2))
+                    using (var b = new SolidBrush(bg))
+                        g.FillPath(b, p);
+                    kc = McduPalette.LcdBackground;
+                    vc = McduPalette.LcdBackground;
+                }
+
+                Txt(g, keys[i], _fLabel, kc, tx, yy);
                 Txt(g, vals[i], _fText, vc, tx + 26, yy - 1f);
             }
         }

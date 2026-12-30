@@ -1,12 +1,41 @@
-# vmsOpenAcars — Guía para Claude
+# vmsOpenAcars — Guía para agentes (Codex, Claude Code y DeepSeek Harness)
 
 ## Proyecto
 
 Cliente ACARS de escritorio (Windows Forms, .NET 4.8, C# 7.3) que conecta simuladores de vuelo con aerolíneas virtuales basadas en phpVMS v7. Lee datos del simulador vía FSUIPC/XUIPC y los envía a la API REST de phpVMS.
 
-**Versión actual:** v1.1.5  
+**Versión actual:** v1.1.6  
 **Marca visible:** FDA-ACARS; el nombre técnico (repo, solución, namespaces, exe/config, AppData, source_name, User-Agent y cifrado NavData) sigue siendo vmsOpenAcars.
 **IDE:** Visual Studio 2017 (compilar siempre desde el IDE, nunca desde CLI)
+
+## Agentes: Codex, Claude Code y DeepSeek Harness (dsh)
+
+Este archivo es la **única fuente de reglas** y vale igual para los tres agentes. No se duplican
+reglas por agente: si cambia una, se cambia aquí.
+
+| Agente | Qué lee | Nota |
+|---|---|---|
+| Claude Code | `CLAUDE.md` (este archivo) | lo carga solo; la raíz del repo tiene un `CLAUDE.md` que lo importa |
+| DeepSeek Harness (`dsh`) | `CLAUDE.md` | igual que Claude Code; lanzamiento y entorno en `Docs/SETUP-ENTORNO.md` §3 |
+| Codex (OpenAI) | `AGENTS.md` en la raíz del repo | solo enlaza aquí; **no** es fuente de verdad |
+
+- **`AGENTS.md` (raíz) y `CLAUDE.md` (raíz) son punteros.** Viven en la raíz porque Codex y Claude
+  Code buscan ahí sus archivos de instrucciones, mientras este está en `vmsOpenACars/`. Una regla
+  nueva va en este archivo; en los punteros solo se cambia si cambia su destino.
+- **Las tres reglas que ningún agente se salta** (también copiadas en `AGENTS.md`): no commitear por
+  iniciativa propia —el mantenedor pide el commit—; no commitear `App.config` (credenciales locales)
+  ni artefactos generados, y `App.Release.config` solo con marcadores `your_*`; correr build Debug y
+  Release y la suite antes de dar algo por terminado.
+- **Mismo toolchain para todos.** VS2017 (IDE) y, para verificación automatizada,
+  `msbuild vmsOpenAcars.sln /p:Configuration=Debug /p:Platform="Any CPU"` y
+  `vstest.console.exe vmsOpenACars.Tests\bin\Debug\vmsOpenACars.Tests.dll`. El shell de los agentes
+  en Windows es bash (git-bash): no hay `Get-ChildItem`/`Select-String`; para rutas nativas, `/` y no
+  `/c/...`. No hay `nuget.exe` en el PATH; si faltan los paquetes de `packages/`, `nuget restore`.
+- **Antes de editar este archivo, medirlo** (`wc -c vmsOpenACars/CLAUDE.md`): el techo es **65.218
+  bytes** y el harness trunca en silencio lo que sobra por el final —que es «Próximas áreas»—. Lo
+  largo va a `Docs/architecture.md` y aquí queda el puntero, como con la revisión de ruta.
+- **Un cambio de código se documenta en el mismo cambio** en `Docs/CHANGELOG.md` y aquí;
+  `Docs/MEMORY.md` y `Docs/project_vmsOpenACars.md` no son fuente de verdad.
 
 ## Stack
 
@@ -359,54 +388,7 @@ crédito**: al añadir uno nuevo al combo hay que darle el suyo. El rótulo es t
 
 ## Revisión de la ruta antes del despegue — v0.9.73
 
-**El aviso que llega a tiempo es el del prefile, no el de vuelo.** Caso que lo motiva (phpVMS,
-16/11/2026): el vuelo **863 (SKBO–KATL)** entró en **SKR11 / BARRANQUILLA** (restringida,
-GND–FL999, permanente) porque el plan de SimBrief pasaba por dentro; el ACARS lo detectó **en vuelo**
-(17:30:55) y al presentar el PIREP ya no había nada que corregir.
-
-- **Se manda `simbrief_id` en el prefile** (`SimbriefPlan.SimbriefId` = `params.request_id` de
-  SimBrief; **no** `static_id`, que en el OFP real del 16/11/2026 venía **vacío** y se repite entre
-  planes). Sin ese campo el servidor no revisa nada y `route_warning` vuelve `null`. Se **omite** del
-  cuerpo cuando no hay id.
-- **Se lee `route_warning`** del recurso (`{area, limits, leg, action}`, `null` si no hay nada) con
-  `Helpers/RouteWarningParser`: defensivo y **nunca lanza** —el prefile no puede fallar por esto—.
-  `ApiService.PrefileFlight` devuelve `Models/PrefileResult` (id + hora + aviso).
-- **Y se manda el `navlog`, que es el camino que sí funciona** (`route_navlog` +
-  `route_navlog_version`, `Helpers/RouteNavlogPayload`): `IDENT,lat,lon,alt_ft;…`, **1.402 bytes** en
-  el 863 (44 puntos), 6 decimales con **punto** siempre. Es el dato que el servidor necesita para
-  intersectar segmentos **sin bajar el OFP ni tocar credenciales**, y la altitud es imprescindible
-  (sobrevolar no es invadir). Degrada sin datos: sin `navlog`, con un punto sin coordenadas o con más
-  de **200** puntos no se manda —**nunca media ruta**— y el prefile viaja igual. Y **phpVMS lo implementó y está verificado de punta a punta el 16/11/2026**.
-- **Aviso visible antes de conectar**, con dos salidas: «RUTA REVISADA» sigue y manda
-  **`fields.route_ack = 1`** al filear; «CORREGIR PLAN» **no inicia el vuelo** y cancela el prefile.
-  Es el `EcamDialog` de la compuerta con **rótulos propios** (`RouteReview_BtnAck`/`_BtnFix`);
-  `RouteReviewAnswer.Unavailable` = no se pudo preguntar ⇒ se sigue **sin acuse**. El acuse se une a
-  la marca `restricted_airspace` en el mismo `fields` y no se manda si no hubo aviso.
-  **Es un aviso previo, no una puerta**: solo el botón «CORREGIR PLAN» detiene el vuelo; cerrar la
-  ventana con la ✕ continúa **sin acuse** (`RouteReviewAnswer.Dismissed`) y el texto lo dice.
-- **La comprobación del cliente va por segmentos, no por muestras** (`Helpers/RouteAirspaceCheck`,
-  puro): los tramos del `navlog` contra los polígonos que NavData ya dio para la ruta. Muestrear cada
-  ~130 nm **no ve** una zona como SKR11 —**72 × 53 nm**— y la pierna real `DIBA1A`
-  (`DIBAM → EGOKU`, **153,7 nm**) la cruza **con los dos extremos fuera**. La altitud manda
-  (sobrevolar no es invadir) y sin altitud **no se descarta** el aviso. Si el prefile trae aviso, ese
-  es el que se enseña; el local solo cuando el servidor no avisó.
-- **`Danger` no es violación** (`Helpers/AirspaceViolationPolicy`): se pinta, no manda el PIREP a
-  revisión. De los **10 PIREP** que el cliente marcó, **2 eran `Danger`**.
-- **En vuelo, dentro del corredor del procedimiento planificado no se marca** (v1.1.3,
-  `Helpers/ProcedureCorridor`): si el punto está a ≤5 NM de la traza del SID/STAR del navlog,
-  `LogBoundedAirspace` avisa (registro y OSD) pero no llama a `RegisterAirspaceViolation`. **En el
-  prefile** el `route_warning` dentro del corredor es informativo (sin «RUTA REVISADA» ni `route_ack`;
-  phpVMS 33 §3). Caso `NnBoVyqDoQrenRwO` (DIMI2F nace 7,7 NM dentro de SKR50); detalle en
-  `Docs/architecture.md`.
-- **Verificado de punta a punta el 16/11/2026** (PIREP `aYZP527BrpMMkGAz`, cancelado): el prefile con
-  el `navlog` del 863 devolvió `route_warning = {"area":"SKR11 / BARRANQUILLA","limits":"GND–FL999",
-  "leg":"KAGEM–EVPIP","action":"revisar_ruta"}` y guardó `route_airspace`/`route_limits`/`route_leg`
-  en `fields`. El tramo es **el que predijo la geometría del cliente**, y tarda **3,4 s** frente a
-  0,6 s de cuando el campo se ignoraba: la comprobación se ejecuta. Esa respuesta literal es un test
-  (`RouteWarningParserTests`).
-- Test con datos reales: `vmsOpenACars.Tests/Fixtures/route-airspace-2026-11-16.json` (polígono real
-  de SKR11, piernas publicadas que la cruzan, límites de SKR17/SVR2508 y la ruta real SEQM→KMIA con
-  30 zonas acotadas). Detalle en `Docs/architecture.md` → "La revisión de la ruta antes de despegar".
+El aviso de ruta llega en el **prefile** (`route_warning` + `route_navlog`, acuse `fields.route_ack = 1`), no en vuelo; la comprobación local va por segmentos (`RouteAirspaceCheck`) y `Danger` no manda el PIREP a revisión. Contrato, cifras, casos reales (SKR11 / vuelo 863) y la v1.1.3 del corredor: **`Docs/architecture.md` → "La revisión de la ruta antes de despegar (v0.9.73)" y "El corredor del procedimiento planificado (v1.1.3)"**.
 
 ---
 
@@ -728,6 +710,7 @@ la presión estándar se confirma con `0x3324`/`0x34B0` (PIREP `MKal0Z40olvm8ayq
 `Docs/architecture.md`.
 **v1.1.0**: marca visible **FDA-ACARS** en pantallas/logs/mensajes; el nombre técnico y lo que lee phpVMS no cambian; detalle en Docs/CHANGELOG.md.
 **v1.1.5**: panel de vuelo y tarjeta OFP rediseñados (+29 tests).
+**v1.1.6**: la fila AGL del panel Flight Information se resalta con las cifras del OSD/scoring: rojo con AGL < 9.500 sin landing lights, ámbar en descenso a ≤ 10.500 sin luces o en `Enroute` > 10.000 con luces puestas (`Helpers/LandingLightsAglAlert`, puro, +7 tests; detalle en `Docs/architecture.md`).
 Lo que cada versión fijó en la suite —`EngineStartMonitorTests` (N2 por motor), el tipo del OFP por
 notación y el B77W, la instancia única y el WAL, el OSD pintado, `FlapsScale`, `TouchdownZonePolicy`— está
 en **`Docs/CHANGELOG.md`**, que es el canónico; aquí solo vive la trampa que sigue viva.

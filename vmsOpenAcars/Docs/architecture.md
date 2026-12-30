@@ -4523,6 +4523,17 @@ El panel **Flight Information** (fila 2, 220 px) y la tarjeta superior **OFP / F
   aguja sin texto encima. Si la familia no tiene tabla no se inventa escala: se pinta el porcentaje.
 - La telemetría no da EGT, ni fuel flow, ni lectura por pata de tren: el panel no los finge; N2 y
   reversa sí, la barra de combustible es total y los tres cuadrados de tren comparten `IsGearDown`.
+- **AGL en FLIGHT (aviso de landing lights)**: la fila `AGL` de la columna derecha se resalta con
+  fondo **rojo** cuando hay penalización (AGL < 9.500 ft con `Landing` apagada, en cualquier fase),
+  **ámbar** en descenso con AGL ≤ 10.500 ft y luces apagadas (el recordatorio del OSD), y **ámbar
+  en `Enroute`** por encima de 10.000 ft con las luces todavía puestas mientras las apaga; con las
+  luces encendidas en descenso o aproximación vuelve al verde normal. El texto pasa a
+  `LcdBackground` sobre el resaltado. La regla es
+  `Helpers/LandingLightsAglAlert.Evaluate(agl, landingLightOn, onGround, isDescent, isCruise)`
+  (puro, con test) y sus constantes (`ReminderAglFt = 10.500`, `PenaltyAglFt = 9.500`,
+  `CruiseAglFt = 10.000`) son las que usa `ApproachValidator`: el aviso de *scoring* y el del panel
+  no pueden separarse. En tierra, sin simulador (`MainForm` pasa `onGround || !HasSimulatorData`) o
+  con AGL ≤ 0 / NaN no pinta nada.
 
 ### `Controls/FlightStatusPanel.cs`
 

@@ -10,6 +10,7 @@ silencio y llegaron a publicarse versiones con 5 releases de retraso.
 |---|---|---|
 | `BRIEFING.md` | **Pilotos** | Guía de usuario: configuración, flujo de vuelo, scoring, mapa, LOGBOOK |
 | `PRIMEROS_PASOS.md` | **Pilotos nuevos** | Alta en phpVMS, API key, descarga e instalación |
+| `NOTAS-PILOTOS-1.1.6.md` | **Pilotos** | El AGL del panel Flight Information avisa de las landing lights apagadas: ámbar al acercarse a 10.000 ft en descenso (como el aviso del OSD), rojo al cobrar la penalización por debajo de 9.500 ft, verde normal con luces encendidas y ámbar en crucero mientras las apagas |
 | `NOTAS-PILOTOS-1.1.5.md` | **Pilotos** | Panel de vuelo con indicadores analógicos (arcos de motor, cintas, barra de combustible, escala de flaps por avión) y tarjeta superior con ruta, OFP, fase y viento/OAT/ISA; ventana ajustada a pantallas de 768 px |
 | `NOTAS-PILOTOS-1.1.4.md` | **Pilotos** | Los avisos de la aerolínea (company NOTAMs) se muestran al arrancar y quedan registrados completos en la pantalla del log; sin conexión se reutiliza la última copia y se descartan los caducados |
 | `NOTAS-PILOTOS-1.1.3.md` | **Pilotos** | La entrada en una zona restringida dentro del corredor del procedimiento planificado (SID/STAR del navlog, ≤ 5 NM) avisa pero no marca el PIREP para revisión (VHR5555, SKCC) |
