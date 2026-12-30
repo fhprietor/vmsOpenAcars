@@ -1,0 +1,66 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build-test:
+    name: Build (Debug + Release) y suite
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup MSBuild (Visual Studio)
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Setup NuGet
+        uses: nuget/setup-nuget@v2
+
+      - name: Restore packages (packages.config)
+        run: nuget restore vmsOpenAcars.sln -NonInteractive
+
+      # `App.config` es local y no está en el repo (.gitignore). Sin él, MSBuild falla con
+      # MSB3249 porque el fichero no existe (en el cliente y en el Updater). La plantilla que sí
+      # viaja es App.Release.config (solo marcadores your_*), así que en CI se copia a App.config;
+      # el Updater recibe el suyo (solo supportedRuntime) igual que en el equipo de desarrollo.
+      - name: Crear App.config desde la plantilla
+        shell: powershell
+        run: |
+          Copy-Item vmsOpenAcars\App.Release.config vmsOpenAcars\App.config
+          $updater = @(
+            '<?xml version="1.0" encoding="utf-8" ?>',
+            '<configuration>',
+            '    <startup>',
+            '        <supportedRuntime version="v4.0" sku=".NETFramework,Version=v4.8" />',
+            '    </startup>',
+            '</configuration>'
+          )
+          Set-Content -Path Updater\App.config -Value $updater -Encoding UTF8
+
+      - name: Build Debug
+        run: msbuild vmsOpenACars.sln /p:Configuration=Debug /p:Platform="Any CPU" /nologo /v:minimal
+
+      # El proyecto de tests no se compila en Release (a propósito, ver CLAUDE.md).
+      - name: Build Release
+        run: msbuild vmsOpenACars.sln /p:Configuration=Release /p:Platform="Any CPU" /nologo /v:minimal
+
+      - name: Tests (vstest.console del runner de Visual Studio)
+        shell: powershell
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vs = & $vswhere -latest -products * -requires Microsoft.Component.MSBuild -property installationPath | Select-Object -First 1
+          if (-not $vs) { throw "No se encontró Visual Studio en el runner" }
+          $candidates = @(
+            (Join-Path $vs "Common7\IDE\Extensions\TestPlatform\vstest.console.exe"),
+            (Join-Path $vs "Common7\IDE\CommonExtensions\Microsoft\TestWindow\vstest.console.exe")
+          )
+          $vstest = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $vstest) { throw "No se encontró vstest.console.exe en $vs" }
+          Write-Host "Usando $vstest"
+          & $vstest vmsOpenACars.Tests\bin\Debug\vmsOpenACars.Tests.dll
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

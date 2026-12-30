@@ -2,6 +2,22 @@
 
 ---
 
+## CI (sin versión) — 29/12/2026
+
+**Integración continua en GitHub Actions** (`.github/workflows/ci.yml`): en cada push a `master`,
+PR o lanzamiento manual, en `windows-latest` con MSBuild de Visual Studio y `nuget restore
+vmsOpenACars.sln` (el proyecto es `packages.config`, no SDK): crea `vmsOpenAcars/App.config` desde
+`App.Release.config` y el `Updater/App.config` mínimo —sin esos dos ficheros MSBuild falla con
+**MSB3249**, porque están en `.gitignore` y no viajan en el repo—, compila **Debug y Release**
+(`/p:Platform="Any CPU"`, el proyecto de tests no se compila en Release) y pasa la suite con el
+`vstest.console.exe` del Visual Studio del runner (se localiza con `vswhere`; rutas
+`Common7\IDE\Extensions\TestPlatform` o `Common7\IDE\CommonExtensions\Microsoft\TestWindow`).
+El log debe decir **1528 tests, 0 failed, 1 skipped**; el código de salida decide el job.
+
+- Sin cambio de código ni de versión: solo el workflow y esta entrada.
+
+---
+
 ## Limpieza (sin versión) — 29/12/2026
 
 **Fuera los residuos que no eran código ni reglas.** El repo trackeaba `vmsOpenAcars.txt` (540 KB
