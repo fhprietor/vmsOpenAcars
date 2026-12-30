@@ -2,7 +2,8 @@
 
 Checklist para retomar el desarrollo en un equipo nuevo (portátil, otro PC) sin perder nada de lo
 que no está en el repositorio. **Actualizado el 29/12/2026 con `master` en v1.1.6, suite en verde
-(1528 tests: 1527 pasan, 1 se omite sola) y CI de GitHub Actions en verde.**
+(1528 tests: 1527 pasan, 1 se omite sola) y CI de GitHub Actions en verde.** Agentes soportados en
+el repo: Claude Code, Codex, DeepSeek Harness (`dsh`) y **Hermes Agent**.
 
 > **Lo que no está en el repositorio, no viaja.** El repo es la única memoria que sobrevive al
 > cambio de máquina: el historial de conversación del agente se queda en el equipo viejo, y las
@@ -76,6 +77,7 @@ que solo nombran ese archivo (no dupliques reglas en ellos):
 | Claude Code | `CLAUDE.md` (este de `vmsOpenACars/`; el de la raíz lo importa con `@vmsOpenACars/CLAUDE.md`) | Cualquier versión reciente; abrir la carpeta del repo |
 | DeepSeek Harness (`dsh`) | `CLAUDE.md` | `npx @deepseek-ai/dsh@0.1.5-rc.3 web` (GUI en `http://127.0.0.1:3080`), desde una **consola de Administrador** (ver abajo) |
 | Codex (OpenAI) | `AGENTS.md` (raíz) → apunta a `vmsOpenACars/CLAUDE.md` | Solo enlaza; las tres reglas que no admiten error están copiadas allí |
+| **Hermes Agent** | `AGENTS.md` (raíz) → apunta a `vmsOpenACars/CLAUDE.md` | Busca en el **cwd**, no en subcarpetas: lanzarlo desde la raíz del repo (ver abajo) |
 
 Para `dsh`:
 
@@ -94,6 +96,40 @@ Para `dsh`:
 > el error nombra la raíz del workspace (`grantWrite(...)`) y no el temporal, el script
 > `diagnose-windows-sandbox-acl` lo dictamina `PRECONDITION` y lo repara sin elevar. Diagnóstico
 > completo en `2026-10-08-DSH-SHELL-BLOQUEADO-WINDOWS.md`.
+
+### Hermes Agent (en el portátil)
+
+Hermes Agent carga las instrucciones de proyecto **solo desde el `cwd`** (nunca de subcarpetas) y
+por prioridad `HERMES.md`/`.hermes.md` → `AGENTS.md` → `CLAUDE.md` → `.cursorrules`: gana el primero
+que exista. En este repo, lanzado desde la **raíz**, encuentra `AGENTS.md`, que enlaza a
+`vmsOpenACars/CLAUDE.md` y repite las tres reglas que no admiten error. **Cap de 20.000 caracteres**
+por fichero de contexto (corta por el medio con `[...truncated...]`): el `CLAUDE.md` completo
+(63 KB) no entraría entero, y por eso el puntero de la raíz es lo que importa; si hace falta una
+regla concreta, el agente la lee de `vmsOpenACars/CLAUDE.md` con su herramienta de lectura.
+`hermes --ignore-rules` desactiva la inyección de contexto para una sesión.
+
+Instalación y arranque (Windows):
+
+```bash
+curl -fsSL https://hermesagent.com/install.sh | bash   # desde git-bash; instala launcher, Python y deps
+hermes setup        # asistente: proveedor y modelo (o `hermes model` después)
+hermes doctor       # comprobación de salud
+cd D:\Desarrollo\...\vmsOpenAcars && hermes     # chat interactivo desde la raíz del repo
+hermes chat -q "estado del build y la suite"       # consulta suelta
+hermes desktop      # app nativa (o `hermes webapp` en navegador)
+```
+
+| Pieza | Dónde (Windows de esta máquina) | Nota |
+|---|---|---|
+| `HERMES_HOME` | `%LOCALAPPDATA%\hermes` (perfiles en `profiles\<nombre>\`) | Config, skills, memoria y sesiones |
+| `config.yaml` | `%LOCALAPPDATA%\hermes\config.yaml` | Ajustes; nunca secretos (se tocan con `hermes config set`) |
+| `.env` | `%LOCALAPPDATA%\hermes\.env` | **Secretos** (API keys). No va al repo; pasar por canal privado o reautenticar |
+| `skills/` | `%LOCALAPPDATA%\hermes\skills` | `agent-instruction-files` y `net-framework-winforms-delivery` son las de este proyecto: copiarlas al portátil evita reaprenderlas |
+| `state.db`, `sessions/` | `%LOCALAPPDATA%\hermes` | Historial de sesiones y memoria persistente: **no viajan**; lo durable está en el repo |
+
+En el portátil conviene copiar `skills/` y `.env`/credenciales (por canal privado), autenticar el
+proveedor con `hermes setup` y abrir el repo desde la raíz. Las skills de Hermes son locales de
+cada máquina: no se commitean.
 
 ### 3.1. Trampas medidas (y el techo de `CLAUDE.md`)
 
@@ -161,8 +197,10 @@ cd vmsOpenACars
    en cada push a `master` (o PR / manual). Crea los dos `App.config` en el runner (copia
    `App.Release.config` y escribe el del Updater) porque están en `.gitignore`. Ver un run:
    `gh run list --repo fhprietor/vmsOpenACars` / `gh run watch`.
-7. **Agentes**: abrir el repo con Claude Code o Codex, o lanzar `dsh` como Administrador (§3). El
-   agente carga `vmsOpenACars/CLAUDE.md` como instrucciones del workspace.
+7. **Agentes**: abrir el repo con Claude Code o Codex, lanzar `dsh` como Administrador, o
+   `hermes` desde la raíz del repo (§3). Claude Code, Codex y Hermes cargan el puntero `AGENTS.md`
+   (Claude Code además el `CLAUDE.md` de la raíz que importa el de `vmsOpenACars/`); `dsh` carga
+   `vmsOpenACars/CLAUDE.md`; la fuente de reglas es siempre esta última.
 8. **Publicar (solo si toca)**: `gh auth status` debe estar autenticado; la receta de release
    está en `Docs/PUBLICA-RELEASE.md`.
 

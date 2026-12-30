@@ -1,4 +1,4 @@
-# vmsOpenAcars — Guía para agentes (Codex, Claude Code y DeepSeek Harness)
+# vmsOpenAcars — Guía para agentes (Claude Code, Codex, dsh y Hermes)
 
 ## Proyecto
 
@@ -10,7 +10,7 @@ Cliente ACARS de escritorio (Windows Forms, .NET 4.8, C# 7.3) que conecta simula
 
 ## Agentes: Codex, Claude Code y DeepSeek Harness (dsh)
 
-Este archivo es la **única fuente de reglas** y vale igual para los tres agentes. No se duplican
+Este archivo es la **única fuente de reglas** y vale igual para los cuatro agentes. No se duplican
 reglas por agente: si cambia una, se cambia aquí.
 
 | Agente | Qué lee | Nota |
@@ -18,6 +18,7 @@ reglas por agente: si cambia una, se cambia aquí.
 | Claude Code | `CLAUDE.md` (este archivo) | lo carga solo; la raíz del repo tiene un `CLAUDE.md` que lo importa |
 | DeepSeek Harness (`dsh`) | `CLAUDE.md` | igual que Claude Code; lanzamiento y entorno en `Docs/SETUP-ENTORNO.md` §3 |
 | Codex (OpenAI) | `AGENTS.md` en la raíz del repo | solo enlaza aquí; **no** es fuente de verdad |
+| Hermes Agent | `AGENTS.md` en la raíz del repo | **cwd only** (lanzarlo desde la raíz) y capa el contexto a 20.000 caracteres; aquí no entra entero, lo lee con su herramienta |
 
 - **`AGENTS.md` (raíz) y `CLAUDE.md` (raíz) son punteros.** Viven en la raíz porque Codex y Claude
   Code buscan ahí sus archivos de instrucciones, mientras este está en `vmsOpenACars/`. Una regla

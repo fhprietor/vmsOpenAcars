@@ -14,7 +14,9 @@ los tres agentes con sus archivos (Codex → `AGENTS.md` raíz, Claude Code y `d
 `Updater/App.config` mínimo, CI de GitHub Actions, receta de captura de un panel por reflexión +
 `DrawToBitmap`, flujo de commit/push (`git add -A`), publicación (`PUBLICA-RELEASE.md`) y qué
 hacer al volver al equipo viejo. Se actualizan el índice `Docs/README.md` y el puntero de
-`CLAUDE.md`.
+`CLAUDE.md`. Añadida la sección de **Hermes Agent** en el portátil: carga `AGENTS.md` de la
+raíz (`cwd` only, cap de 20.000 caracteres), `HERMES_HOME` en `%LOCALAPPDATA%\hermes`, copiar
+`skills/` y credenciales por canal privado.
 
 - Sin cambio de código ni de versión.
 
